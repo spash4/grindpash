@@ -606,15 +606,136 @@
     loadDay(today()).then(function (a) { var el = $('t-food-s'); if (el && a.length) el.textContent = 'Сегодня ' + Math.round(sumDay(a).k) + ' из ' + T.kcal + ' ккал'; });
     renderCoachHome('coach-hub');
   }
+
+  /* ---------------- свои программы: человек собирает дни из упражнений справочника ----------------
+     Хранение: ключ up_<id> → {t, d:[{w: день недели 0–6, t: название дня, x: [[упражнение, подходы]]}]}. В PROGS попадают как одна неделя по кругу. */
+  var DOW_FULL = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'], DOW_SH = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'], DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  var UP_MAX = 3, UP_DAYS = 6, UP_EX = 12, UB = null;
+  function upSets(n) { var e = EXDB.ex[n], p = e && e.p; return /^(calf|abs)$/.test(p) ? '3 × 15–20' : /^(vpull|hrow|incl|flat|ohp|quad|hinge)$/.test(p) ? '3 × 6–10' : '3 × 8–12'; }
+  function upPlural(n) { return n + ' ' + plural(n, 'тренировка', 'тренировки', 'тренировок'); }
+  function upToProg(id, u) {
+    var days = (u.d || []).filter(function (d) { return d && d.x && d.x.length; }).map(function (d) {
+      var w = +d.w; if (!(w >= 0 && w <= 6)) w = 1;
+      return { day: DOW_FULL[w], short: DOW_SH[w], title: String(d.t || 'Тренировка').slice(0, 30), ex: d.x.map(function (x, i) { return { name: String(x[0]), sets: String(x[1] || '3 × 8–12').slice(0, 20), note: '', warm: i === 0 }; }) };
+    });
+    if (!days.length) return;
+    PROGS[id] = { t: String(u.t || 'Моя программа').slice(0, 30), user: 1, w: [{ n: 1, label: 'Своя программа', days: days }] };
+    PDESC[id] = 'Своя программа: ' + upPlural(days.length) + ' в неделю (' + days.map(function (d) { return d.short; }).join(', ') + '). Неделя повторяется по кругу.';
+  }
+  function upList() { return Object.keys(PROGS).filter(function (k) { return PROGS[k].user; }); }
+  function upFromProg(id) {
+    var P = PROGS[id]; if (!P) return null;
+    return { id: id, t: P.t, d: P.w[0].days.map(function (d) { return { w: DOW_SH.indexOf(d.short), t: d.title, x: d.ex.map(function (x) { return [x.name, x.sets]; }) }; }) };
+  }
+  function ubOpen(id) {
+    if (S.draft) { toast('Сначала заверши текущую тренировку'); return; }
+    if (!id && upList().length >= UP_MAX) { toast('Можно сохранить до ' + UP_MAX + ' своих программ'); return; }
+    UB = id ? upFromProg(id) : { id: null, t: '', d: [{ w: 1, t: 'День 1', x: [] }] };
+    ubRender();
+  }
+  function ubUsed() { var u = {}; UB.d.forEach(function (d) { u[d.w] = 1; }); return u; }
+  function ubRender(scrollTo) {
+    var used = ubUsed();
+    var h = '<div class="field"><label for="ub-t">Название программы</label><div class="tinput"><input id="ub-t" maxlength="30" placeholder="Например: Моя масса" value="' + esc(UB.t) + '"></div></div>' +
+      '<p class="muted small">Добавь тренировочные дни, выбери день недели и упражнения из справочника. Подходы и повторы можно поменять. Нет нужного упражнения — напиши в канал, добавим.</p>' +
+      UB.d.map(function (d, i) {
+        return '<div class="card ubday" data-i="' + i + '"><div class="ubhead"><span class="label">Тренировка ' + (i + 1) + '</span>' + (UB.d.length > 1 ? '<button type="button" class="ubx" data-del="' + i + '" aria-label="Удалить день">Удалить</button>' : '') + '</div>' +
+          '<div class="chips ubdow">' + DOW_ORDER.map(function (w) { return '<button type="button" class="chip" data-w="' + w + '" aria-pressed="' + (d.w === w) + '"' + (used[w] && d.w !== w ? ' disabled' : '') + '>' + DOW_SH[w] + '</button>'; }).join('') + '</div>' +
+          '<div class="tinput"><input class="ub-dt" data-i="' + i + '" maxlength="30" placeholder="Название дня: Спина + грудь" value="' + esc(d.t) + '"></div>' +
+          '<div class="ubex">' + (d.x.length ? d.x.map(function (x, j) {
+            return '<div class="ubrow"><span class="ubn">' + esc(x[0]) + '</span><div class="tinput ubs"><input data-i="' + i + '" data-j="' + j + '" maxlength="20" value="' + esc(x[1]) + '" aria-label="Подходы × повторы"></div>' +
+              (j > 0 ? '<button type="button" class="ubx" data-up="' + i + ':' + j + '" aria-label="Выше">↑</button>' : '<span class="ubsp"></span>') +
+              '<button type="button" class="ubx" data-rm="' + i + ':' + j + '" aria-label="Убрать">✕</button></div>';
+          }).join('') : '<p class="muted small">Пока пусто.</p>') + '</div>' +
+          '<button type="button" class="btn ghost" data-add="' + i + '">+ Упражнения</button></div>';
+      }).join('') +
+      (UB.d.length < UP_DAYS ? '<button type="button" class="btn ghost" id="ub-day">+ Тренировочный день</button>' : '') +
+      '<p class="err" id="ub-err" hidden></p><button type="button" class="btn" id="ub-save">Сохранить программу</button>' +
+      (UB.id ? '<button type="button" class="btn ghost" id="ub-del">Удалить программу</button>' : '');
+    openSheet('Своя программа', UB.id ? 'Редактировать' : 'Новая программа', h, function (b) {
+      b.querySelector('#ub-t').addEventListener('input', function (e) { UB.t = e.target.value; });
+      b.querySelectorAll('.ub-dt').forEach(function (inp) { inp.addEventListener('input', function () { UB.d[+inp.dataset.i].t = inp.value; }); });
+      b.querySelectorAll('.ubs input').forEach(function (inp) { inp.addEventListener('input', function () { UB.d[+inp.dataset.i].x[+inp.dataset.j][1] = inp.value; }); });
+      b.querySelectorAll('.ubdow .chip').forEach(function (c) { c.addEventListener('click', function () { var i = +c.closest('.ubday').dataset.i; UB.d[i].w = +c.dataset.w; haptic(); ubRender(i); }); });
+      b.querySelectorAll('[data-del]').forEach(function (x) { x.addEventListener('click', function () { UB.d.splice(+x.dataset.del, 1); haptic(); ubRender(); }); });
+      b.querySelectorAll('[data-rm]').forEach(function (x) { x.addEventListener('click', function () { var p = x.dataset.rm.split(':'); UB.d[+p[0]].x.splice(+p[1], 1); haptic(); ubRender(+p[0]); }); });
+      b.querySelectorAll('[data-up]').forEach(function (x) { x.addEventListener('click', function () { var p = x.dataset.up.split(':'), a = UB.d[+p[0]].x, j = +p[1], t = a[j]; a[j] = a[j - 1]; a[j - 1] = t; haptic(); ubRender(+p[0]); }); });
+      b.querySelectorAll('[data-add]').forEach(function (x) { x.addEventListener('click', function () { ubPick(+x.dataset.add); }); });
+      var ad = b.querySelector('#ub-day'); if (ad) ad.addEventListener('click', function () {
+        var u = ubUsed(), w = DOW_ORDER.filter(function (k) { return !u[k]; })[0]; UB.d.push({ w: w, t: 'День ' + (UB.d.length + 1), x: [] }); haptic(); ubRender(UB.d.length - 1);
+      });
+      b.querySelector('#ub-save').addEventListener('click', ubSave);
+      var dl = b.querySelector('#ub-del'); if (dl) dl.addEventListener('click', ubDelete);
+      if (scrollTo != null) { var el = b.querySelector('.ubday[data-i="' + scrollTo + '"]'); if (el) el.scrollIntoView({ block: 'start' }); }
+    });
+    sheetBack = progPicker;
+  }
+  var ubF = 'all';
+  function ubPick(i) {
+    var day = UB.d[i], groups = {};
+    Object.keys(EXDB.ex).forEach(function (n) { var e = EXDB.ex[n]; if (!e.lib || !e.p) return; (groups[e.p] = groups[e.p] || []).push(n); });
+    var pats = Object.keys(EXDB.pat).filter(function (k) { return groups[k]; });
+    var thumb = function (n) { var t = TECH.tech[n], f = t && TECH.imgs[t.img]; return f ? '<img alt="" loading="lazy" src="' + f[0] + '">' : '<img alt="">'; };
+    function body() {
+      var inDay = day.x.map(function (x) { return x[0]; });
+      return '<div class="chips ubf">' + [['all', 'Все']].concat(pats.map(function (k) { return [k, EXDB.pat[k].l]; })).map(function (f) { return '<button type="button" class="chip" data-f="' + f[0] + '" aria-pressed="' + (ubF === f[0]) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>' +
+        pats.filter(function (k) { return ubF === 'all' || ubF === k; }).map(function (k) {
+          return '<div class="libg"><h3>' + esc(EXDB.pat[k].l) + '</h3>' + groups[k].sort().map(function (n) { var on = inDay.indexOf(n) >= 0; return '<button type="button" class="alt ubpick' + (on ? ' on' : '') + '" data-n="' + esc(n) + '" aria-pressed="' + on + '">' + thumb(n) + '<div><b>' + esc(n) + '</b><span>' + esc(EXDB.ex[n].eq) + '</span></div><i class="ubchk">' + (on ? '✓' : '+') + '</i></button>'; }).join('') + '</div>';
+        }).join('') + '<button type="button" class="btn ubdone" id="ub-done">Готово · ' + day.x.length + '</button>';
+    }
+    function bind(b) {
+      b.querySelectorAll('.ubf .chip').forEach(function (c) { c.addEventListener('click', function () { ubF = c.dataset.f; haptic(); b.innerHTML = body(); bind(b); }); });
+      b.querySelectorAll('.ubpick').forEach(function (btn) { btn.addEventListener('click', function () {
+        var n = btn.dataset.n, k = day.x.map(function (x) { return x[0]; }).indexOf(n);
+        if (k >= 0) day.x.splice(k, 1);
+        else { if (day.x.length >= UP_EX) { toast('Не больше ' + UP_EX + ' упражнений в день'); return; } day.x.push([n, upSets(n)]); }
+        haptic(); var on = k < 0; btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); btn.querySelector('.ubchk').textContent = on ? '✓' : '+'; b.querySelector('#ub-done').textContent = 'Готово · ' + day.x.length;
+      }); });
+      b.querySelector('#ub-done').addEventListener('click', function () { ubRender(i); });
+    }
+    openSheet('Тренировка ' + (i + 1), 'Выбери упражнения', body(), bind);
+    sheetBack = function () { ubRender(i); };
+  }
+  function ubSave() {
+    var err = '', u = { t: (UB.t || '').trim().slice(0, 30) || 'Моя программа', d: [] };
+    UB.d.forEach(function (d, i) { if (!d.x.length) err = err || 'В тренировке ' + (i + 1) + ' нет упражнений.'; });
+    if (!UB.d.length) err = 'Добавь хотя бы один день.';
+    if (err) { var e = $('ub-err'); e.textContent = err; e.hidden = false; e.scrollIntoView({ block: 'center' }); return; }
+    u.d = UB.d.slice().sort(function (a, b) { return DOW_ORDER.indexOf(a.w) - DOW_ORDER.indexOf(b.w); }).map(function (d) { return { w: d.w, t: (d.t || '').trim().slice(0, 30) || 'Тренировка', x: d.x.map(function (x) { return [x[0], (x[1] || '').trim().slice(0, 20) || upSets(x[0])]; }) }; });
+    var s = JSON.stringify(u); if (s.length > 4000) { var e2 = $('ub-err'); e2.textContent = 'Программа слишком большая. Убери пару упражнений.'; e2.hidden = false; return; }
+    var isNew = !UB.id, id = UB.id || 'u' + Date.now().toString(36);
+    Store.set('up_' + id, s).then(function (ok) {
+      if (!ok) return;
+      upToProg(id, u); UB = null; sheetBack = null;
+      var cur = !S.prof.np && progKey() === id;
+      if (isNew || cur) { S.prof.prog = id; delete S.prof.np; S.prof.wk = 1; S.prof.day = 0; Store.set('pr', S.prof); setProg(id); pickWeek = null; remSync(); }
+      haptic('ok'); closeSheet(true); show('train'); toast(isNew ? 'Программа сохранена, тренируемся по ней' : 'Программа обновлена');
+    });
+  }
+  function ubDelete() {
+    var id = UB.id, t = PROGS[id] && PROGS[id].t;
+    openSheet('Своя программа', 'Удалить «' + t + '»?', '<p class="muted">История тренировок и веса сохранятся.</p><button type="button" class="btn" id="ud-yes">Удалить</button><button type="button" class="btn ghost" id="ud-no">Отмена</button>', function (b) {
+      b.querySelector('#ud-no').addEventListener('click', function () { ubRender(); });
+      b.querySelector('#ud-yes').addEventListener('click', function () {
+        Store.del('up_' + id); delete PROGS[id]; delete PDESC[id]; UB = null; sheetBack = null;
+        if (S.prof.prog === id) { S.prof.prog = 'ul'; S.prof.np = 1; S.prof.wk = 1; S.prof.day = 0; Store.set('pr', S.prof); setProg('ul'); remSync(); }
+        haptic('ok'); closeSheet(true); show(S.prof.np ? 'home' : 'train'); toast('Программа удалена');
+      });
+    });
+    sheetBack = function () { ubRender(); };
+  }
   var PSOON = [['Сплит', 'Каждая группа мышц в свой день.'], ['Гибридный сплит', 'Сила и объём в одной программе.']];
   function progPicker() {
     if (S.draft) { toast('Сначала заверши текущую тренировку'); return; }
     var pk = S.prof.np ? '' : progKey();
     var h = '<p class="muted small">Выбери, по какой программе тренироваться. Поменять можно в любой момент, история и веса сохранятся.</p><div class="plist">' +
-      Object.keys(PROGS).map(function (k) { return '<button type="button" class="pcard" data-p="' + k + '" aria-pressed="' + (k === pk) + '"><b>' + PROGS[k].t + (k === pk ? ' · текущая' : '') + '</b><span class="muted small">' + PDESC[k] + '</span></button>'; }).join('') +
+      Object.keys(PROGS).map(function (k) { return '<div class="pwrap"><button type="button" class="pcard" data-p="' + k + '" aria-pressed="' + (k === pk) + '"><b>' + esc(PROGS[k].t) + (k === pk ? ' · текущая' : '') + '</b><span class="muted small">' + esc(PDESC[k]) + '</span></button>' + (PROGS[k].user ? '<button type="button" class="pedit" data-e="' + k + '" aria-label="Редактировать">✎</button>' : '') + '</div>'; }).join('') +
+      (upList().length < UP_MAX ? '<button type="button" class="pcard padd" id="pg-new"><b>+ Своя программа</b><span class="muted small">Собери тренировки сам из упражнений справочника.</span></button>' : '') +
       PSOON.map(function (x) { return '<div class="pcard soonp"><b>' + x[0] + ' <span class="tag">скоро</span></b><span class="muted small">' + x[1] + '</span></div>'; }).join('') + '</div>';
     openSheet('Программы', 'Программы тренировок', h, function (b) {
-      b.querySelectorAll('button.pcard').forEach(function (btn) { btn.addEventListener('click', function () {
+      var pn = b.querySelector('#pg-new'); if (pn) pn.addEventListener('click', function () { haptic(); ubOpen(null); });
+      b.querySelectorAll('.pedit').forEach(function (btn) { btn.addEventListener('click', function () { haptic(); ubOpen(btn.dataset.e); }); });
+      b.querySelectorAll('button.pcard[data-p]').forEach(function (btn) { btn.addEventListener('click', function () {
         var k = btn.dataset.p;
         if (k === pk) { closeSheet(); show('train'); return; }
         S.prof.prog = k; delete S.prof.np; S.prof.wk = 1; S.prof.day = 0; Store.set('pr', S.prof); setProg(k); pickWeek = null; remSync();
@@ -1159,7 +1280,9 @@
   $('hi').textContent = user && user.first_name ? 'Привет, ' + user.first_name : '';
   Store.keys().then(function (keys) {
     var wk = keys.filter(function (k) { return k.indexOf('w_') === 0; });
-    return Store.get(['pr', 'cp', 'fr', 'wd', 'rs', 'sw'].concat(wk)).then(function (o) {
+    var ups = keys.filter(function (k) { return k.indexOf('up_') === 0; });
+    return Store.get(['pr', 'cp', 'fr', 'wd', 'rs', 'sw'].concat(wk, ups)).then(function (o) {
+      ups.forEach(function (k) { var u = parseJ(o[k], null); if (u) upToProg(k.slice(3), u); });
       S.prof = parseJ(o.pr, null); S.custom = parseJ(o.cp, []); S.recent = parseJ(o.fr, []); S.draft = parseJ(o.wd, null); S.rest = parseJ(o.rs, {}); S.swap = parseJ(o.sw, {}); if (S.prof) { setProg(progKey()); if (S.prof.wk > WK) { S.prof.wk = 1; S.prof.day = 0; } }
       S.logs = wk.map(function (k) { return parseJ(o[k], null); }).filter(Boolean).sort(function (a, b) { return b.ts - a.ts; });
       if (!S.prof) { profForm($('onb-form'), null); show('onb'); }

@@ -347,6 +347,33 @@ body.in-session nav.tabs { display: none; }
 .sp-end-t { position: absolute; left: 0; right: 0; top: 0; padding: 22px 18px 90px; background: linear-gradient(to bottom, #0a0a0a 35%, rgba(10,10,10,0)); text-align: center; }
 .sp-end-t h2 { font-size: 36px; line-height: 1; }
 .coach .bub p.tail { color: var(--muted); font-size: 13px; }
+
+/* свои программы */
+.pwrap { position: relative; }
+.pwrap .pcard { width: 100%; }
+.pwrap:has(.pedit) .pcard { padding-right: 56px; }
+.pedit { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font-size: 16px; cursor: pointer; }
+.pcard.padd { border-style: dashed; }
+.ubday { display: flex; flex-direction: column; gap: 10px; }
+.ubhead { display: flex; justify-content: space-between; align-items: center; }
+.ubdow .chip { padding: 6px 10px; font-size: 13px; }
+.ubdow .chip:disabled { opacity: .3; }
+.ubex { display: flex; flex-direction: column; gap: 6px; }
+.ubrow { display: grid; grid-template-columns: 1fr 92px 32px 32px; gap: 6px; align-items: center; }
+.ubn { font-size: 14px; line-height: 1.25; }
+.ubs { padding: 0 8px; min-height: 38px; display: flex; align-items: center; }
+.ubs input { font-size: 14px; text-align: center; padding: 0; height: 36px; line-height: 36px; }
+.ubx { appearance: none; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 9px; min-height: 32px; padding: 0 8px; cursor: pointer; }
+.ubsp { width: 32px; }
+.ubf { margin: 0 -18px 6px; padding: 0 18px 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.ubf::-webkit-scrollbar { display: none; }
+.ubf .chip { flex: 0 0 auto; white-space: nowrap; }
+.ubf .chip { font-size: 12.5px; padding: 6px 10px; }
+.ubpick { position: relative; grid-template-columns: 54px minmax(0, 1fr) 28px; }
+.ubpick .ubchk { font-style: normal; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); }
+.ubpick.on { border-color: var(--fg); }
+.ubpick.on .ubchk { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.ubdone { position: sticky; bottom: 8px; margin-top: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.6); }
 </style>
 </head>
 <body>
@@ -473,6 +500,6 @@ body.in-session nav.tabs { display: none; }
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="app.js?v=5595691e43"></script>
+<script src="app.js?v=abd5588a96"></script>
 </body>
 </html>
