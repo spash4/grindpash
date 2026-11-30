@@ -986,7 +986,8 @@
     openSheet('Питание · ' + human(S.day), 'Добавить еду',
       '<label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="Курица, рис, творог…" autocomplete="off" aria-label="Поиск продукта"></label>' +
       '<div class="results" id="res"></div>' +
-      '<div class="row" style="gap:8px"><button class="btn ghost" type="button" id="b-scan">Штрихкод</button><button class="btn ghost" type="button" id="b-own">Свой продукт</button></div>',
+      '<div class="row" style="gap:8px"><button class="btn ghost" type="button" id="b-scan">Штрихкод</button><button class="btn ghost" type="button" id="b-own">Свой продукт</button></div>' +
+      '<p class="small muted" style="margin-top:4px">Штрихкоды: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer" style="color:inherit">Open Food Facts</a> (лицензия ODbL) и база фермы.</p>',
       function (b) {
         var q = b.querySelector('#q');
         function draw() {
