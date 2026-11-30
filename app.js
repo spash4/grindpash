@@ -982,24 +982,44 @@
     var c = S.custom.map(function (x) { return { n: x[0], k: x[1], p: x[2], f: x[3], c: x[4], bc: x[5] || '', u: null, mine: true }; });
     return c.concat(FOODS.map(function (x) { return { n: x[0], k: x[1], p: x[2], f: x[3], c: x[4], u: x[5] }; }));
   }
+
+  /* магазинные товары Украины для поиска по названию (подборка из Open Food Facts, data/ua-products.json, грузится при первом поиске) */
+  var UAF = null, uaLoading = null;
+  function uaLoad() {
+    if (UAF || uaLoading) return uaLoading || Promise.resolve(UAF);
+    uaLoading = fetch('data/ua-products.json?v=1').then(function (r) { return r.json(); }).then(function (a) {
+      UAF = a.map(function (x) { return { n: String(x[0]).replace(/[<>]/g, ''), k: +x[1], p: +x[2], f: +x[3], c: +x[4], u: null, shop: 1, q: normQ(x[0] + ' ' + (x[5] || '')) }; });
+      return UAF;
+    }).catch(function () { uaLoading = null; return null; });
+    return uaLoading;
+  }
+  function normQ(t) { return String(t).toLowerCase().replace(/ё/g, 'е').replace(/[іїы]/g, 'и').replace(/є/g, 'е').replace(/ґ/g, 'г').replace(/['’ʼ`]/g, ''); }
+  function shopSearch(s) {
+    if (!UAF || s.length < 2) return [];
+    var w = normQ(s).split(/\s+/).filter(Boolean);
+    return UAF.filter(function (f) { for (var i = 0; i < w.length; i++) if (f.q.indexOf(w[i]) < 0) return false; return true; }).slice(0, 30);
+  }
   function addSheet() {
     openSheet('Питание · ' + human(S.day), 'Добавить еду',
       '<label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="Курица, рис, творог…" autocomplete="off" aria-label="Поиск продукта"></label>' +
       '<div class="results" id="res"></div>' +
-      '<div class="row" style="gap:8px"><button class="btn ghost" type="button" id="b-scan">Штрихкод</button><button class="btn ghost" type="button" id="b-own">Свой продукт</button></div>' +
-      '<p class="small muted" style="margin-top:4px">Штрихкоды: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer" style="color:inherit">Open Food Facts</a> (лицензия ODbL) и база фермы.</p>',
+      '<div class="row" style="gap:8px"><button class="btn ghost" type="button" id="b-scan">Штрихкод</button><button class="btn ghost" type="button" id="b-own">Свой продукт</button></div>',
       function (b) {
         var q = b.querySelector('#q');
         function draw() {
           var s = q.value.trim().toLowerCase(), list = allFoods();
-          var rec = S.recent.map(function (n) { return list.filter(function (f) { return f.n === n; })[0]; }).filter(Boolean);
-          var out = s ? list.filter(function (f) { return f.n.toLowerCase().indexOf(s) >= 0; }) : (rec.length ? rec : list).slice(0, 12);
-          b.querySelector('#res').innerHTML = (!s && rec.length ? '<span class="label" style="padding:4px 0 6px">Недавние</span>' : '') + (out.length ? out.slice(0, 40).map(function (f, i) {
-            return '<button type="button" class="res" data-n="' + esc(f.n) + '"><b style="font-weight:500">' + esc(f.n) + (f.mine ? ' <span class="tag">моё</span>' : '') + '</b><span>' + f.k + ' ккал / 100 г</span></button>';
+          var rec = S.recent.map(function (n) { return list.concat(UAF || []).filter(function (f) { return f.n === n; })[0]; }).filter(Boolean);
+          var out = s ? list.filter(function (f) { return normQ(f.n).indexOf(normQ(s)) >= 0; }) : (rec.length ? rec : list).slice(0, 12);
+          var shop = s ? shopSearch(s).filter(function (f) { return !out.some(function (o) { return o.n === f.n; }); }) : [];
+          if (s && !UAF) uaLoad().then(function () { if (document.body.contains(q) && q.value.trim()) draw(); });
+          out = out.slice(0, 40).concat(shop);
+          b.querySelector('#res').innerHTML = (!s && rec.length ? '<span class="label" style="padding:4px 0 6px">Недавние</span>' : '') + (out.length ? out.map(function (f, i) {
+            return '<button type="button" class="res" data-n="' + esc(f.n) + '"><b style="font-weight:500">' + esc(f.n) + (f.mine ? ' <span class="tag">моё</span>' : f.shop ? ' <span class="tag">магазин</span>' : '') + '</b><span>' + f.k + ' ккал / 100 г</span></button>';
           }).join('') : '<p class="empty">Не нашёл. Добавь как «Свой продукт» — он сохранится для следующих раз.</p>');
-          b.querySelectorAll('.res').forEach(function (r) { r.addEventListener('click', function () { var f = allFoods().filter(function (x) { return x.n === r.dataset.n; })[0]; if (f) amountSheet(f); }); });
+          b.querySelectorAll('.res').forEach(function (r) { r.addEventListener('click', function () { var f = allFoods().concat(UAF || []).filter(function (x) { return x.n === r.dataset.n; })[0]; if (f) amountSheet(f); }); });
         }
         q.addEventListener('input', draw); draw();
+        if (!UAF) uaLoad().then(function () { if (document.body.contains(q)) draw(); });
         b.querySelector('#b-scan').addEventListener('click', scanSheet);
         b.querySelector('#b-own').addEventListener('click', function () { ownSheet({ n: q.value.trim() }); });
         setTimeout(function () { q.focus(); }, 50);
