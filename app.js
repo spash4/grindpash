@@ -454,7 +454,7 @@
   }
 
   /* ---------------- views / routing ---------------- */
-  var VIEWS = ['onb', 'home', 'train', 'sess', 'hd', 'food', 'prof', 'sp'];
+  var VIEWS = ['onb', 'home', 'train', 'sess', 'hd', 'food', 'prof', 'sp', 'mp'];
   var cur = 'train';
   function show(v) {
     cur = v;
@@ -462,9 +462,9 @@
     document.body.classList.toggle('in-session', v === 'sess' || v === 'onb');
     $('tabs').hidden = v === 'onb';
     $('s-foot').hidden = v !== 'sess';
-    var tab = v === 'sess' || v === 'hd' ? 'train' : v === 'sp' ? 'home' : v;
+    var tab = v === 'sess' || v === 'hd' ? 'train' : v === 'sp' ? 'home' : v === 'mp' ? mpFrom : v;
     document.querySelectorAll('#tabs button').forEach(function (b) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    if (v === 'home') renderHome(); if (v === 'train') renderTrain(); if (v === 'food') renderFood(); if (v === 'prof') renderProf(); if (v === 'sess') renderSess(); if (v === 'sp') renderSp();
+    if (v === 'home') renderHome(); if (v === 'train') renderTrain(); if (v === 'food') renderFood(); if (v === 'prof') renderProf(); if (v === 'sess') renderSess(); if (v === 'sp') renderSp(); if (v === 'mp') renderMp();
     syncBack(); window.scrollTo(0, 0);
   }
   document.querySelectorAll('#tabs button').forEach(function (b) { b.addEventListener('click', function () { haptic(); show(b.dataset.tab); }); });
@@ -472,7 +472,7 @@
     if (!inTg) return;
     try { if (!$('sheet-bg').hidden || (cur !== 'home' && cur !== 'onb')) tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {}
   }
-  function goBack() { if (!$('sheet-bg').hidden) return closeSheet(); if (cur === 'hd' || cur === 'sess') show('train'); else if (cur !== 'home' && cur !== 'onb') show('home'); }
+  function goBack() { if (!$('sheet-bg').hidden) return closeSheet(); if (cur === 'hd' || cur === 'sess') show('train'); else if (cur === 'mp') show(mpFrom); else if (cur !== 'home' && cur !== 'onb') show('home'); }
   if (inTg) { try { tg.BackButton.onClick(goBack); } catch (e) {} }
 
   /* ---------------- sheet ---------------- */
@@ -584,6 +584,195 @@
     }); });
   }
 
+  var MP_PR = {
+    egg: ['Яйцо куриное', 157, 12.7, 11.5, 0.7, ['шт', 55]],
+    ew: ['Яичный белок', 44, 10, 0, 0.7],
+    bread: ['Хлеб цельнозерновой', 245, 9, 3.5, 41],
+    ciab: ['Чиабатта', 260, 8.5, 3.5, 49],
+    oat: ['Овсянка (сухая)', 360, 12, 6, 61],
+    cor: ['Cream of rice / рисовая каша (сухая)', 360, 7, 0.5, 80],
+    semo: ['Манка (сухая)', 333, 10.3, 1, 70.6],
+    cous: ['Кускус (сухой)', 360, 12.8, 0.6, 72],
+    rice: ['Рис (сухой)', 344, 6.7, 0.7, 78.9],
+    buck: ['Гречка (сухая)', 308, 12.6, 3.3, 57.1],
+    pasta: ['Макароны твёрдых сортов (сухие)', 350, 12.5, 1.5, 70],
+    flakes: ['Хлопья без сахара', 360, 7, 1, 82],
+    pot: ['Картофель (сырой)', 77, 2, 0.4, 16.3],
+    chick: ['Куриная грудка (сырая)', 110, 23, 1.5, 0],
+    turk: ['Филе индейки (сырое)', 114, 24, 1.5, 0],
+    beef: ['Говядина нежирная (сырая)', 158, 22, 7, 0],
+    fish: ['Хек / минтай (сырой)', 80, 16.5, 1.5, 0],
+    tuna: ['Тунец в собственном соку', 96, 21, 1, 0, ['банка', 130]],
+    cott: ['Творог 2%', 103, 18, 2, 3.3],
+    yog: ['Греческий йогурт 2%', 70, 9, 2, 4],
+    milk: ['Молоко 1,5%', 44, 3, 1.5, 4.8],
+    prot: ['Протеин (сывороточный)', 380, 75, 5, 8, ['скуп', 30]],
+    bar: ['Протеиновый батончик', 350, 33, 10, 33, ['шт', 60]],
+    honey: ['Мёд', 320, 0.8, 0, 80],
+    ban: ['Банан', 95, 1.5, 0.3, 21, ['шт', 120]],
+    apple: ['Яблоко', 47, 0.4, 0.4, 9.8, ['шт', 150]],
+    ber: ['Ягоды (можно замороженные)', 45, 1, 0.5, 9],
+    zef: ['Зефир', 320, 0.8, 0.1, 79, ['шт', 35]],
+    coffee: ['Кофе', 2, 0.2, 0, 0.3, ['чашка', 200]],
+    avo: ['Авокадо', 160, 2, 14.7, 1.8],
+    oil: ['Оливковое масло', 884, 0, 100, 0],
+    pb: ['Арахисовая паста', 600, 25, 50, 16],
+    nuts: ['Грецкие орехи', 654, 15, 65, 7],
+    veg: ['Овощи: помидор, огурец', 18, 0.9, 0.2, 3.5],
+    sal: ['Салат: помидор, огурец, капуста', 22, 1.2, 0.1, 4],
+    kraut: ['Квашеная капуста', 23, 1.8, 0.1, 3]
+  };
+  /* приём: [название, [[продукт, граммы, роль]...], подсказка]; роль: p — белок, c — углеводы, f — жиры, x — фиксировано */
+  var MP_PLANS = {
+    mass: [
+      [[['oat', 90, 'c'], ['ban', 120, 'x'], ['egg', 165, 'f'], ['ew', 100, 'p'], ['pb', 15, 'f']],
+       [['rice', 100, 'c'], ['chick', 150, 'p'], ['sal', 200, 'v'], ['oil', 10, 'f']],
+       [['prot', 30, 'x'], ['ban', 120, 'x'], ['flakes', 40, 'c']],
+       [['pasta', 100, 'c'], ['beef', 150, 'p'], ['kraut', 100, 'v']],
+       [['cott', 150, 'p'], ['honey', 20, 'c']]],
+      [[['bread', 100, 'c'], ['egg', 165, 'f'], ['ew', 100, 'p'], ['avo', 60, 'f']],
+       [['buck', 100, 'c'], ['turk', 150, 'p'], ['sal', 200, 'v'], ['oil', 10, 'f']],
+       [['bar', 60, 'x'], ['ban', 120, 'x']],
+       [['rice', 100, 'c'], ['fish', 180, 'p'], ['sal', 150, 'v'], ['oil', 10, 'f']],
+       [['cor', 60, 'c'], ['prot', 30, 'x']]],
+      [[['semo', 80, 'c'], ['milk', 200, 'x'], ['egg', 110, 'f'], ['ew', 100, 'p'], ['nuts', 15, 'f']],
+       [['pasta', 110, 'c'], ['chick', 150, 'p'], ['sal', 200, 'v'], ['oil', 10, 'f']],
+       [['coffee', 200, 'v'], ['zef', 70, 'x'], ['ban', 120, 'x']],
+       [['pot', 350, 'c'], ['beef', 150, 'p'], ['kraut', 100, 'v']],
+       [['yog', 150, 'p'], ['prot', 30, 'x'], ['honey', 15, 'c']]]
+    ],
+    recomp: [
+      [[['bread', 70, 'c'], ['egg', 110, 'f'], ['ew', 200, 'p'], ['avo', 50, 'f'], ['veg', 150, 'v']],
+       [['rice', 80, 'c'], ['chick', 200, 'p'], ['sal', 200, 'v'], ['oil', 10, 'f']],
+       [['prot', 30, 'x'], ['apple', 150, 'x']],
+       [['buck', 70, 'c'], ['turk', 200, 'p'], ['kraut', 150, 'v']],
+       [['cott', 200, 'p'], ['ber', 80, 'x']]],
+      [[['oat', 60, 'c'], ['egg', 110, 'f'], ['ew', 150, 'p'], ['ber', 100, 'x'], ['nuts', 10, 'f']],
+       [['pasta', 80, 'c'], ['beef', 170, 'p'], ['sal', 200, 'v']],
+       [['coffee', 200, 'v'], ['zef', 35, 'x'], ['prot', 30, 'x']],
+       [['pot', 300, 'c'], ['fish', 250, 'p'], ['sal', 200, 'v'], ['oil', 10, 'f']],
+       [['yog', 200, 'p'], ['prot', 30, 'x']]],
+      [[['ciab', 70, 'c'], ['egg', 110, 'f'], ['ew', 150, 'p'], ['avo', 50, 'f'], ['veg', 100, 'v']],
+       [['cous', 80, 'c'], ['chick', 200, 'p'], ['sal', 200, 'v'], ['oil', 5, 'f']],
+       [['bar', 60, 'x']],
+       [['rice', 70, 'c'], ['tuna', 130, 'p'], ['sal', 200, 'v'], ['oil', 5, 'f']],
+       [['cor', 40, 'c'], ['prot', 30, 'x']]]
+    ],
+    cut: [
+      [[['ew', 250, 'p'], ['egg', 55, 'f'], ['bread', 50, 'c'], ['veg', 150, 'v']],
+       [['rice', 60, 'c'], ['chick', 200, 'p'], ['sal', 250, 'v'], ['oil', 10, 'f']],
+       [['coffee', 200, 'v'], ['zef', 35, 'x'], ['prot', 30, 'x']],
+       [['buck', 50, 'c'], ['fish', 250, 'p'], ['kraut', 200, 'v'], ['oil', 5, 'f']],
+       [['yog', 200, 'p'], ['prot', 20, 'x']]],
+      [[['oat', 40, 'c'], ['ew', 200, 'p'], ['egg', 55, 'f'], ['ber', 100, 'x']],
+       [['pot', 250, 'c'], ['turk', 200, 'p'], ['sal', 250, 'v'], ['oil', 10, 'f']],
+       [['prot', 30, 'x'], ['apple', 150, 'x']],
+       [['rice', 50, 'c'], ['chick', 200, 'p'], ['sal', 200, 'v'], ['avo', 40, 'f']],
+       [['cott', 200, 'p'], ['ber', 80, 'x']]],
+      [[['egg', 110, 'f'], ['ew', 150, 'p'], ['bread', 50, 'c'], ['veg', 150, 'v']],
+       [['pasta', 60, 'c'], ['beef', 150, 'p'], ['kraut', 150, 'v'], ['oil', 5, 'f']],
+       [['coffee', 200, 'v'], ['zef', 35, 'x'], ['yog', 150, 'x']],
+       [['buck', 50, 'c'], ['tuna', 130, 'p'], ['sal', 250, 'v'], ['oil', 10, 'f']],
+       [['yog', 200, 'p'], ['prot', 25, 'x']]]
+    ]
+  };
+  function mpMac(k, g) { var r = MP_PR[k], m = g / 100; return [r[1] * m, r[2] * m, r[3] * m, r[4] * m]; }
+  function mpRnd(k, g) { var u = MP_PR[k][5]; if (u && k !== 'prot') return Math.max(1, Math.round(g / u[1])) * u[1]; return g < 20 ? Math.max(5, Math.round(g / 5) * 5) : Math.round(g / 5) * 5; }
+  function mpDayKcal(day) { var t = 0; day.forEach(function (meal) { meal.forEach(function (it) { t += mpMac(it[0], it[1])[0]; }); }); return t; }
+  function mpLin(M, y) { /* Гаусс для 1–3 уравнений */
+    var n = y.length, m = M.map(function (r, i) { return r.concat([y[i]]); });
+    for (var i = 0; i < n; i++) { var p = i; for (var j = i + 1; j < n; j++) if (Math.abs(m[j][i]) > Math.abs(m[p][i])) p = j; var t = m[i]; m[i] = m[p]; m[p] = t; if (Math.abs(m[i][i]) < 1e-9) return M.map(function () { return NaN; });
+      for (var j2 = 0; j2 < n; j2++) if (j2 !== i) { var f = m[j2][i] / m[i][i]; for (var c = i; c <= n; c++) m[j2][c] -= f * m[i][c]; } }
+    return m.map(function (r, i) { return r[n] / r[i]; });
+  }
+  function mpSolve(day, T) {
+    /* 1) фиксированные порции (протеин, перекусы) слегка подгоняем под общую калорийность; овощи и кофе не трогаем */
+    var s0 = Math.min(1.4, Math.max(0.6, T.kcal / mpDayKcal(day)));
+    day = day.map(function (meal) { return meal.map(function (it) { return it[2] === 'x' ? [it[0], mpRnd(it[0], it[1] * s0), 'v'] : it; }); });
+    /* 2) источники белка, жиров и углеводов масштабируем так, чтобы попасть в Б/Ж/У */
+    var A = { p: [0, 0, 0], f: [0, 0, 0], c: [0, 0, 0] }, F = [0, 0, 0];
+    day.forEach(function (meal) { meal.forEach(function (it) { var m = mpMac(it[0], it[1]), t = it[2] === 'v' ? F : A[it[2]]; for (var i = 0; i < 3; i++) t[i] += m[i + 1]; }); });
+    /* решаем систему по Б/Ж/У; если какой-то коэффициент вылез за разумные рамки — фиксируем его на границе и решаем по оставшимся */
+    var tgt = { p: T.p, f: T.f, c: T.c }, row = { p: 0, f: 1, c: 2 }, K = {}, free = ['p', 'f', 'c'], LO = { p: 0.7, f: 0.4, c: 0.4 }, HI = 2.5;
+    function kc(v) { return v[0] * 4 + v[1] * 9 + v[2] * 4; }
+    for (var it = 0; it < 3 && free.length; it++) {
+      var n = free.length, M = [], y = [];
+      /* если белок упёрся в границу — углеводы подгоняем уже под калории, а не под граммы углеводов: лишний белок не превращается в лишние ккал */
+      var useK = K.p != null;
+      free.forEach(function (r) {
+        if (useK && r === 'c') { var subk = 0; Object.keys(K).forEach(function (q) { subk += kc(A[q]) * K[q]; }); y.push(T.kcal - kc(F) - subk); M.push(free.map(function (q) { return kc(A[q]); })); return; }
+        var rw = row[r], sub = 0; Object.keys(K).forEach(function (q) { sub += A[q][rw] * K[q]; }); y.push(tgt[r] - F[rw] - sub); M.push(free.map(function (q) { return A[q][rw]; }));
+      });
+      var sol = mpLin(M, y), bad = null;
+      free.forEach(function (r, i) { var v = sol[i]; if (!(isFinite(v) && v >= LO[r] && v <= HI) && !bad) bad = [r, isFinite(v) ? Math.min(HI, Math.max(LO[r], v)) : 1]; });
+      if (!bad) { free.forEach(function (r, i) { K[r] = sol[i]; }); free = []; break; }
+      K[bad[0]] = bad[1]; free = free.filter(function (r) { return r !== bad[0]; });
+    }
+    free.forEach(function (r) { K[r] = 1; });
+    return day.map(function (meal) { return meal.map(function (it) { var g = it[2] === 'v' ? it[1] : mpRnd(it[0], it[1] * K[it[2]]); return [it[0], Math.max(g, MP_MIN[it[0]] || 0)]; }); });
+  }
+  var MP_MIN = { oat: 30, cor: 30, semo: 30, cous: 30, rice: 30, buck: 30, pasta: 30, flakes: 20, bread: 30, ciab: 30, chick: 120, turk: 120, beef: 120, fish: 150, ew: 60, cott: 100, yog: 100, pot: 150 };
+
+  var MP_MEALS = [['Завтрак', ''], ['Обед', ''], ['Перекус', 'за 1–1,5 часа до зала'], ['Ужин', ''], ['Перед сном', '']];
+  var MP_GOALS = [['cut', 'Сушка'], ['recomp', 'Рекомпозиция'], ['mass', 'Набор']];
+  var MP_INFO = {
+    rules: ['Граммы посчитаны под твоё КБЖУ из калькулятора. Поменяешь вес или цель в профиле — меню пересчитается само.',
+      'Крупы, макароны, кускус — вес в СУХОМ виде. Мясо и рыба — в СЫРОМ. Взвешивай до готовки, так точнее всего.',
+      'Чередуй дни как удобно: 1-2-3, по кругу, или ешь один и тот же день всю неделю — на результат это не влияет. Главное — попадать в КБЖУ.',
+      'Каждый приём можно одной кнопкой записать в дневник. Если съел больше или меньше — поправь граммы прямо в дневнике.'],
+    swaps: [['Мясо', 'Курица ↔ индейка ↔ нежирная рыба ↔ говядина. Меняй в тех же граммах. С говядиной будет чуть больше жира — это нормально.'],
+      ['Гарнир', 'Рис ↔ гречка ↔ кускус ↔ макароны ↔ манка ↔ cream of rice — в тех же сухих граммах. Картофель: на 100 г сухой крупы бери примерно 450 г картошки.'],
+      ['Хлеб', 'Цельнозерновой хлеб ↔ чиабатта ↔ хлопья без сахара — по калориям почти одно и то же.'],
+      ['Жиры', 'Авокадо ↔ орехи ↔ арахисовая паста ↔ лишнее яйцо ↔ оливковое масло. 10 г масла ≈ 25 г орехов ≈ 60 г авокадо.']],
+    extra: ['Овощи и салаты — сколько хочешь: помидор, огурец, капуста, перец, зелень. Заправка — ложка оливкового масла.',
+      'Квашеная капуста — топ зимой: клетчатка, витамин C, полезно для кишечника.',
+      'Ягоды и фрукты — 1–2 порции в день, свежие или замороженные.',
+      'Вода — минимум 30–35 мл на кг веса, в дни тренировок больше.'],
+    hacks: [['Протеиновый пудинг', 'Греческий йогурт 1,5–3% + порция протеина, размешать — получается густой десерт. Идеально перед сном, если еда уже не лезет.'],
+      ['Каша с протеином', 'Сварил cream of rice или манку, чуть остудил и вмешал протеин. Вкусно и закрывает белок.'],
+      ['Творог на ночь', 'Если творог нормально заходит — с протеином и ложкой мёда. Медленный белок на всю ночь.'],
+      ['Сладкое без вины', 'Зефир, мармелад, пастила — сладкое, где почти нет жира. Кофе с зефиркой перед залом — норм. Главное, чтобы сахар был не больше ~20% от углеводов за день.'],
+      ['Перекус до зала', 'Протеиновый батончик, коктейль или кофе с зефиром за 1–1,5 часа до тренировки — энергия есть, тяжести нет.']]
+  };
+  var MP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 3c-2 0-3 2-3 6s1 5 3 5v7"/></svg>';
+  var mpGoal = null, mpDay = 0, mpFrom = 'home';
+  function mpAmt(k, g) { var u = MP_PR[k][5]; if (k === 'coffee') return '1 чашка'; if (u && k !== 'prot') return Math.round(g / u[1]) + ' ' + u[0] + ' · ' + g + ' г'; return g + ' г'; }
+  function mpSum(items) { return items.reduce(function (s, it) { var m = mpMac(it[0], it[1]); s.k += m[0]; s.p += m[1]; s.f += m[2]; s.c += m[3]; return s; }, { k: 0, p: 0, f: 0, c: 0 }); }
+  function mpMacLine(s) { return Math.round(s.k != null ? s.k : s.kcal) + ' ккал · Б ' + Math.round(s.p) + ' · Ж ' + Math.round(s.f) + ' · У ' + Math.round(s.c); }
+  function renderMp() {
+    if (!mpGoal) mpGoal = S.prof.goal || 'recomp';
+    var T = calc(S.prof.weight, S.prof.fat, mpGoal), day = mpSolve(MP_PLANS[mpGoal][mpDay], T), tot = mpSum([].concat.apply([], day));
+    var gname = MP_GOALS.filter(function (g) { return g[0] === mpGoal; })[0][1];
+    $('mp-body').innerHTML =
+      '<div class="mp-hero"><span class="label">Ферма GrindPash</span><h1>Рационы питания</h1><p>3 дня меню под каждую цель. Простые продукты, граммы — под твоё КБЖУ.</p></div>' +
+      '<div class="goals mp-g" id="mp-g">' + MP_GOALS.map(function (g) { return '<button type="button" class="goal" data-g="' + g[0] + '" aria-pressed="' + (mpGoal === g[0]) + '"><b>' + g[1] + '</b></button>'; }).join('') + '</div>' +
+      (mpGoal !== S.prof.goal ? '<p class="small muted">Твоя цель в профиле — ' + GOALS[S.prof.goal][0].toLowerCase() + '. Здесь меню для цели «' + gname.toLowerCase() + '» с твоим весом.</p>' : '') +
+      '<div class="chips" id="mp-d">' + [0, 1, 2].map(function (i) { return '<button type="button" class="chip" data-d="' + i + '" aria-pressed="' + (mpDay === i) + '">День ' + (i + 1) + '</button>'; }).join('') + '</div>' +
+      '<div class="mp-tot"><div><span class="label">Цель на день</span><b>' + mpMacLine(T) + '</b></div><div><span class="label">По этому меню</span><b>' + mpMacLine(tot) + '</b></div></div>' +
+      '<div class="stack" style="gap:10px">' + day.map(function (meal, mi) {
+        var s = mpSum(meal);
+        return '<div class="card mp-meal"><div class="mp-mh"><div><h2>' + MP_MEALS[mi][0] + '</h2>' + (MP_MEALS[mi][1] ? '<span class="small muted">' + MP_MEALS[mi][1] + '</span>' : '') + '</div><span class="mp-k">' + Math.round(s.k) + ' ккал</span></div>' +
+          '<ul class="mp-list">' + meal.map(function (it) { return '<li><span>' + esc(MP_PR[it[0]][0]) + '</span><b>' + mpAmt(it[0], it[1]) + '</b></li>'; }).join('') + '</ul>' +
+          '<div class="mp-mf"><span class="small muted">Б ' + Math.round(s.p) + ' · Ж ' + Math.round(s.f) + ' · У ' + Math.round(s.c) + '</span><button type="button" class="chip mp-add" data-m="' + mi + '">＋ В дневник</button></div></div>';
+      }).join('') + '</div>' +
+      '<div class="card mp-txt"><h2>Как пользоваться</h2>' + MP_INFO.rules.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>' +
+      '<div class="card mp-txt"><h2>Замены</h2>' + MP_INFO.swaps.map(function (r) { return '<div class="sp-tier"><span class="label">' + r[0] + '</span><p>' + esc(r[1]) + '</p></div>'; }).join('') + '</div>' +
+      '<div class="card mp-txt"><h2>Что ещё можно добавлять</h2><ul class="mp-ul">' + MP_INFO.extra.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="card mp-txt"><h2>Лайфхаки</h2>' + MP_INFO.hacks.map(function (r) { return '<div class="sp-tier"><span class="label">' + r[0] + '</span><p>' + esc(r[1]) + '</p></div>'; }).join('') + '</div>' +
+      '<p class="small muted">Это пример меню, а не диета от врача. Есть болезни ЖКТ, аллергии или хронические заболевания — сначала посоветуйся со специалистом.</p>';
+    var keepY = function (fn) { return function () { haptic(); var y = window.scrollY; fn(this); renderMp(); window.scrollTo(0, y); }; };
+    $('mp-body').querySelectorAll('#mp-g .goal').forEach(function (b) { b.addEventListener('click', keepY(function (x) { mpGoal = x.dataset.g; })); });
+    $('mp-body').querySelectorAll('#mp-d .chip').forEach(function (b) { b.addEventListener('click', keepY(function (x) { mpDay = +x.dataset.d; })); });
+    $('mp-body').querySelectorAll('.mp-add').forEach(function (b) { b.addEventListener('click', function () {
+      var meal = day[+b.dataset.m], iso = today();
+      loadDay(iso).then(function (a) {
+        meal.forEach(function (it) { var m = mpMac(it[0], it[1]); a.push([MP_PR[it[0]][0], it[1], r1(m[0]), r1(m[1]), r1(m[2]), r1(m[3])]); });
+        saveDay(iso); if (!S.prof.fu) { S.prof.fu = today(); Store.set('pr', S.prof); }
+        haptic('ok'); b.textContent = '✓ Записано'; b.disabled = true; toast(MP_MEALS[+b.dataset.m][0] + ' записан в дневник');
+      });
+    }); });
+  }
+
   function renderHome() {
     var pr = S.prof, T = targets(), nm = (user && user.first_name) || pr.name;
     $('h-title').textContent = nm ? 'Привет, ' + nm : 'Главная';
@@ -596,6 +785,7 @@
       tile('t-kbju', IC.calc, 'Моё КБЖУ', T.kcal + ' ккал · Б ' + T.p + ' · Ж ' + T.f + ' · У ' + T.c) +
       tile('t-food', IC.food, 'Питание', '<span id="t-food-s">Дневник еды и сканер штрих-кода</span>') +
       tile('t-lib', IC.book, 'Техника упражнений', 'Все упражнения с картинками') +
+      tile('t-mp', MP_ICON, 'Рационы питания', '3 дня меню под твою цель — граммы под твоё КБЖУ', 'wide') +
       tile('t-sp', SP_ICON, 'Гайд по спортпиту', 'Что брать и как принимать: 23 добавки', 'wide');
     $('t-main').addEventListener('click', function () { haptic(); if (pr.np) progPicker(); else if (S.draft) show('sess'); else show('train'); });
     $('t-prog').addEventListener('click', function () { haptic(); progPicker(); });
@@ -603,6 +793,7 @@
     $('t-food').addEventListener('click', function () { haptic(); show('food'); });
     $('t-lib').addEventListener('click', function () { haptic(); libSheet(); });
     $('t-sp').addEventListener('click', function () { haptic(); show('sp'); });
+    $('t-mp').addEventListener('click', function () { haptic(); mpFrom = 'home'; show('mp'); });
     loadDay(today()).then(function (a) { var el = $('t-food-s'); if (el && a.length) el.textContent = 'Сегодня ' + Math.round(sumDay(a).k) + ' из ' + T.kcal + ' ккал'; });
     renderCoachHome('coach-hub');
   }
@@ -934,6 +1125,8 @@
   }
   $('hd-close').addEventListener('click', function () { show('train'); });
   $('sp-close').addEventListener('click', function () { show('home'); });
+  $('mp-close').addEventListener('click', function () { show(mpFrom); });
+  $('f-mp').addEventListener('click', function () { haptic(); mpFrom = 'food'; show('mp'); });
   $('hd-del').addEventListener('click', function () {
     openSheet('История', 'Удалить тренировку?', '<p class="muted">Записи весов из неё пропадут. Это нельзя отменить.</p><button class="btn" type="button" id="h-yes">Удалить</button><button class="btn ghost" type="button" id="h-no">Отмена</button>', function (b) {
       b.querySelector('#h-yes').addEventListener('click', function () { var L = S.logs[histIdx]; Store.del('w_' + L.ts); S.logs.splice(histIdx, 1); closeSheet(); show('train'); toast('Удалено'); });

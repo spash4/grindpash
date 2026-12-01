@@ -312,6 +312,33 @@ body.in-session nav.tabs { display: none; }
 
 /* гайд по спортпиту */
 #v-sp { position: relative; }
+#v-mp { position: relative; }
+.mp-hero { border-radius: 18px; border: 1px solid var(--line); background: radial-gradient(120% 90% at 80% 0%, #2a2a2a, #0d0d0d 70%); padding: 64px 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.mp-hero h1 { font-size: 34px; line-height: 1; }
+.mp-hero p { font-size: 14px; color: var(--muted); line-height: 1.45; }
+.mp-g { grid-template-columns: repeat(3, 1fr); }
+.mp-g .goal { align-items: center; justify-content: center; text-align: center; padding: 10px 6px; }
+.mp-g .goal b { font-size: 12.5px; letter-spacing: 0; white-space: nowrap; }
+.mp-g .goal[aria-pressed="true"], #mp-d .chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.mp-tot { display: grid; grid-template-columns: 1fr; gap: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.mp-tot b { display: block; font-size: 14px; margin-top: 2px; }
+.mp-meal { gap: 10px; }
+.mp-mh { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.mp-mh h2 { font-size: 20px; line-height: 1.1; }
+.mp-k { font-family: var(--display); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.mp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.mp-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
+.mp-list li span { color: #d6d6d6; }
+.mp-list li b { white-space: nowrap; font-weight: 600; }
+.mp-mf { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.mp-add[disabled] { opacity: .6; }
+.mp-txt h2 { font-size: 22px; line-height: 1.1; }
+.mp-txt p, .mp-ul li { font-size: 14.5px; line-height: 1.5; color: #d6d6d6; }
+.mp-ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.mp-link { appearance: none; font: inherit; color: var(--fg); text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.mp-link b { font-family: var(--display); font-weight: 600; font-size: 17px; }
+.mp-link span { font-size: 12.5px; color: var(--muted); }
+
 .sp-x { position: absolute; top: 10px; left: 10px; z-index: 2; background: rgba(10,10,10,.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .sp-hero { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); aspect-ratio: 720 / 809; max-height: 72vh; background: #000; }
 .sp-hero img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
@@ -443,6 +470,12 @@ body.in-session nav.tabs { display: none; }
     <div class="stack" id="sp-body" style="gap:14px"></div>
   </section>
 
+  <!-- MEAL PLANS -->
+  <section class="view" id="v-mp" hidden>
+    <button class="x sp-x" id="mp-close" type="button" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div class="stack" id="mp-body" style="gap:14px"></div>
+  </section>
+
   <!-- FOOD -->
   <section class="view" id="v-food" hidden>
     <div id="coach-food" hidden></div>
@@ -460,10 +493,11 @@ body.in-session nav.tabs { display: none; }
       <button class="btn" id="f-add" type="button">+ Добавить еду</button>
       <button class="btn ghost" id="f-scan" type="button" style="width:auto;white-space:nowrap" aria-label="Сканировать штрихкод">Штрихкод</button>
     </div>
+    <button class="mp-link" id="f-mp" type="button"><b>Рационы питания</b><span>Готовое меню на 3 дня под твою цель и КБЖУ</span></button>
     <div class="card"><div class="row"><h3>Съедено</h3><span class="muted small" id="f-sum"></span></div><div class="entries" id="f-list"></div></div>
     <div class="stack">
       <span class="label">Скоро</span>
-      <div class="soon-list"><div class="soon"><b>КБЖУ по фото еды</b><span class="tag">ИИ · скоро</span></div><div class="soon"><b>Готовые рационы</b><span class="tag">скоро</span></div></div>
+      <div class="soon-list"><div class="soon"><b>КБЖУ по фото еды</b><span class="tag">ИИ · скоро</span></div></div>
     </div>
   </section>
 
@@ -500,6 +534,6 @@ body.in-session nav.tabs { display: none; }
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="app.js?v=a5c59c04ab"></script>
+<script src="app.js?v=631ff21b9c"></script>
 </body>
 </html>
