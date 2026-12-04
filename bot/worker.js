@@ -11,30 +11,47 @@ const APP_URL = 'https://spash4.github.io/grindpash/';
 const PHOTO_URL = 'https://spash4.github.io/grindpash/bot/welcome.jpg';
 const CHANNEL_URL = 'https://t.me/grindpash';
 
-const KEYBOARD = {
-  inline_keyboard: [
-    [{ text: '🐂 Зайти на ферму', web_app: { url: APP_URL } }],
-    [{ text: '📢 Канал GrindPash', url: CHANNEL_URL }],
-  ],
+/* язык: украинский для uk, английский для языков вне СНГ, иначе русский — так же, как в приложении */
+const RU_LIKE = ['ru', 'be', 'kk', 'uz', 'ky', 'tg', 'az', 'hy', 'ka', 'tk'];
+function langOf(code) {
+  const c = String(code || 'ru').toLowerCase().slice(0, 2);
+  return c === 'uk' ? 'uk' : RU_LIKE.includes(c) ? 'ru' : 'en';
+}
+const BTN = {
+  ru: { farm: '🐂 Зайти на ферму', chan: '📢 Канал GrindPash', open: '🐂 Открыть тренировку' },
+  uk: { farm: '🐂 Зайти на ферму', chan: '📢 Канал GrindPash', open: '🐂 Відкрити тренування' },
+  en: { farm: '🐂 Enter the farm', chan: '📢 GrindPash channel', open: '🐂 Open workout' },
 };
+function keyboard(l) {
+  const b = BTN[l] || BTN.ru;
+  return { inline_keyboard: [[{ text: b.farm, web_app: { url: APP_URL } }], [{ text: b.chan, url: CHANNEL_URL }]] };
+}
+const KEYBOARD = keyboard('ru');
 
 function esc(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function welcome(name) {
-  return (
-    '🐂 <b>Добро пожаловать на ферму' + (name ? ', ' + esc(name) : '') + '!</b>\n\n' +
-    'GrindPash — ферма, где из телят растят быков. По натурахе, без фармы и сказок.\n\n' +
-    'Что внутри:\n' +
-    '💪 Программы тренировок с подсказками весов и прогрессией\n' +
-    '🐂 Тренер, который не даст халтурить и пропускать тренировки\n' +
-    '🍽 КБЖУ и дневник питания со сканером штрихкодов\n' +
-    '📸 Техника каждого упражнения в картинках\n' +
-    '📊 Отчёт после тренировки: какие мышцы отработал, а какие отстают\n\n' +
-    'Жми «Зайти на ферму» — и погнали 👇'
-  );
+const WELCOME = {
+  ru: ['🐂 <b>Добро пожаловать на ферму%n!</b>', 'GrindPash — ферма, где из телят растят быков. По натурахе, без фармы и сказок.', 'Что внутри:',
+    ['💪 Программы тренировок с подсказками весов и прогрессией', '🐂 Тренер, который не даст халтурить и пропускать тренировки', '🍽 КБЖУ, дневник питания со сканером штрихкодов и готовые рационы', '📸 Техника каждого упражнения в картинках', '📊 Отчёт после тренировки: какие мышцы отработал, а какие отстают'],
+    'Жми «Зайти на ферму» — и погнали 👇'],
+  uk: ['🐂 <b>Ласкаво просимо на ферму%n!</b>', 'GrindPash — ферма, де з телят ростять биків. Натурально, без фарми й казок.', 'Що всередині:',
+    ['💪 Програми тренувань із підказками ваг і прогресією', '🐂 Тренер, який не дасть халтурити й пропускати тренування', '🍽 КБЖВ, щоденник харчування зі сканером штрихкодів і готові раціони', '📸 Техніка кожної вправи в картинках', '📊 Звіт після тренування: які м\'язи пропрацював, а які відстають'],
+    'Тисни «Зайти на ферму» — і погнали 👇'],
+  en: ['🐂 <b>Welcome to the farm%n!</b>', 'GrindPash is a farm where calves grow into bulls. Natural, no gear, no fairy tales.', "What's inside:",
+    ['💪 Training programs with weight tips and progression', "🐂 A coach who won't let you slack off or skip workouts", '🍽 Macros, a food diary with a barcode scanner and ready-made meal plans', '📸 Technique pictures for every exercise', '📊 Post-workout report: which muscles you trained and which are lagging'],
+    'Tap "Enter the farm" and let\'s go 👇'],
+};
+function welcome(name, l) {
+  const w = WELCOME[l] || WELCOME.ru;
+  return w[0].replace('%n', name ? ', ' + esc(name) : '') + '\n\n' + w[1] + '\n\n' + w[2] + '\n' + w[3].join('\n') + '\n\n' + w[4];
 }
+/* на свободный текст тренер отвечает по-русски; остальным — короткая фраза на их языке */
+const OTHER = {
+  uk: ['Я тут, бро 🐂 Усе головне — у застосунку: програми, ваги, харчування.', 'Тренер на зв\'язку. Відкривай ферму й тренуйся 💪'],
+  en: ["I'm here, bro 🐂 Everything that matters is in the app: programs, weights, nutrition.", 'Coach here. Open the farm and get training 💪'],
+};
 
 /*
  * Тренер отвечает заготовками. Правила проверяются сверху вниз, первое совпадение выигрывает,
@@ -459,20 +476,21 @@ async function barcodeApi(request, env, url) {
  * Cron раз в час: в 9:00 по времени человека — «сегодня тренировка», в 20:00 — «завтра тренировка».
  * Если человек не открывал приложение 14 дней, напоминания не шлём. Если бот заблокирован — подписка удаляется.
  */
-const REM_TODAY = [
-  '🔔 Сегодня тренировка: <b>%t</b>. Не пропусти.',
-  '🔔 Сегодня по плану <b>%t</b>. Зал ждёт, отмазки не принимаются.',
-  '🔔 Бык, сегодня <b>%t</b>. Наушники, вода, полотенце — и погнали.',
-  '🔔 Сегодня твой день: <b>%t</b>. Поешь за 1,5–2 часа до зала.',
-  '🔔 Тренировка сегодня — <b>%t</b>. Жду хотя бы +1 повтор в каждом упражнении.',
-];
-const REM_TOMORROW = [
-  'Завтра тренировка: <b>%t</b>. Ляг пораньше и добери белок.',
-  'Напоминаю: завтра <b>%t</b>. Восстанавливайся, чтобы прийти злым.',
-  'Завтра по плану <b>%t</b>. Сон 7–9 часов — это тоже тренировка.',
-  'Готовься, завтра <b>%t</b>. Сегодня поешь нормально, чтобы были силы.',
-];
-const REM_KB = { inline_keyboard: [[{ text: '🐂 Открыть тренировку', web_app: { url: APP_URL } }]] };
+const REM = {
+  ru: {
+    today: ['🔔 Сегодня тренировка: <b>%t</b>. Не пропусти.', '🔔 Сегодня по плану <b>%t</b>. Зал ждёт, отмазки не принимаются.', '🔔 Бык, сегодня <b>%t</b>. Наушники, вода, полотенце — и погнали.', '🔔 Сегодня твой день: <b>%t</b>. Поешь за 1,5–2 часа до зала.', '🔔 Тренировка сегодня — <b>%t</b>. Жду хотя бы +1 повтор в каждом упражнении.'],
+    tomorrow: ['Завтра тренировка: <b>%t</b>. Ляг пораньше и добери белок.', 'Напоминаю: завтра <b>%t</b>. Восстанавливайся, чтобы прийти злым.', 'Завтра по плану <b>%t</b>. Сон 7–9 часов — это тоже тренировка.', 'Готовься, завтра <b>%t</b>. Сегодня поешь нормально, чтобы были силы.'],
+  },
+  uk: {
+    today: ['🔔 Сьогодні тренування: <b>%t</b>. Не пропусти.', '🔔 Сьогодні за планом <b>%t</b>. Зал чекає, відмазки не приймаються.', '🔔 Бику, сьогодні <b>%t</b>. Навушники, вода, рушник — і погнали.', '🔔 Сьогодні твій день: <b>%t</b>. Поїж за 1,5–2 години до залу.', '🔔 Тренування сьогодні — <b>%t</b>. Чекаю хоча б +1 повтор у кожній вправі.'],
+    tomorrow: ['Завтра тренування: <b>%t</b>. Ляж раніше й добери білок.', 'Нагадую: завтра <b>%t</b>. Відновлюйся, щоб прийти злим.', 'Завтра за планом <b>%t</b>. Сон 7–9 годин — це теж тренування.', 'Готуйся, завтра <b>%t</b>. Сьогодні поїж нормально, щоб були сили.'],
+  },
+  en: {
+    today: ['🔔 Workout today: <b>%t</b>. Don\'t skip it.', '🔔 On the plan today: <b>%t</b>. The gym is waiting, no excuses.', '🔔 Bull, today is <b>%t</b>. Headphones, water, towel — let\'s go.', '🔔 Today\'s your day: <b>%t</b>. Eat 1.5–2 hours before the gym.', '🔔 Workout today — <b>%t</b>. I want at least +1 rep on every exercise.'],
+    tomorrow: ['Workout tomorrow: <b>%t</b>. Go to bed early and hit your protein.', 'Reminder: <b>%t</b> tomorrow. Recover so you show up hungry.', 'Tomorrow\'s plan: <b>%t</b>. 7–9 hours of sleep is training too.', 'Get ready, <b>%t</b> tomorrow. Eat properly today so you\'ve got energy.'],
+  },
+};
+function remKb(l) { return { inline_keyboard: [[{ text: (BTN[l] || BTN.ru).open, web_app: { url: APP_URL } }]] }; }
 
 function cleanSched(a) {
   if (!Array.isArray(a)) return null;
@@ -500,7 +518,8 @@ async function remApi(request, env) {
   if (!Number.isFinite(tz) || tz < -720 || tz > 840) return json({ error: 'tz' }, 400);
   const s = cleanSched(b.s);
   if (s === null) return json({ error: 'data' }, 400);
-  await env.BC.put(key, '', { metadata: { tz, s, u: Date.now() } });
+  const l = ['ru', 'uk', 'en'].includes(b.l) ? b.l : 'ru';
+  await env.BC.put(key, '', { metadata: { tz, s, u: Date.now(), l } });
   return json({ ok: true, on: true });
 }
 
@@ -518,10 +537,11 @@ async function remindAll(env) {
       String(m.s).split('|').forEach((x) => { const i = x.indexOf(':'); if (i > 0) sched[x.slice(0, i)] = x.slice(i + 1); });
       let text = null;
       const seed = local.getUTCDate() + Number(k.name.slice(4)) % 7;
-      if (h === 9 && sched[dow]) text = REM_TODAY[seed % REM_TODAY.length].replace('%t', esc(sched[dow]));
-      else if (h === 20 && sched[(dow + 1) % 7]) text = REM_TOMORROW[seed % REM_TOMORROW.length].replace('%t', esc(sched[(dow + 1) % 7]));
+      const R = REM[m.l] || REM.ru;
+      if (h === 9 && sched[dow]) text = R.today[seed % R.today.length].replace('%t', esc(sched[dow]));
+      else if (h === 20 && sched[(dow + 1) % 7]) text = R.tomorrow[seed % R.tomorrow.length].replace('%t', esc(sched[(dow + 1) % 7]));
       if (!text) continue;
-      const res = await tg(env, 'sendMessage', { chat_id: Number(k.name.slice(4)), text, parse_mode: 'HTML', reply_markup: REM_KB });
+      const res = await tg(env, 'sendMessage', { chat_id: Number(k.name.slice(4)), text, parse_mode: 'HTML', reply_markup: remKb(m.l) });
       if (!res.ok && (res.error_code === 403 || res.error_code === 400)) await env.BC.delete(k.name);
     }
     cursor = r.list_complete ? null : r.cursor;
@@ -561,10 +581,14 @@ export default {
       const m = u && u.message;
       if (m && m.chat && m.chat.type === 'private') {
         const text = String(m.text || '').trim();
+        const l = langOf(m.from && m.from.language_code), kb = keyboard(l);
         if (/^\/start(\s|$|@)/.test(text)) {
-          const caption = welcome(m.from && m.from.first_name);
-          const r = await tg(env, 'sendPhoto', { chat_id: m.chat.id, photo: PHOTO_URL, caption, parse_mode: 'HTML', reply_markup: KEYBOARD });
-          if (!r.ok) await tg(env, 'sendMessage', { chat_id: m.chat.id, text: caption, parse_mode: 'HTML', reply_markup: KEYBOARD });
+          const caption = welcome(m.from && m.from.first_name, l);
+          const r = await tg(env, 'sendPhoto', { chat_id: m.chat.id, photo: PHOTO_URL, caption, parse_mode: 'HTML', reply_markup: kb });
+          if (!r.ok) await tg(env, 'sendMessage', { chat_id: m.chat.id, text: caption, parse_mode: 'HTML', reply_markup: kb });
+        } else if (l !== 'ru') {
+          const o = OTHER[l];
+          await tg(env, 'sendMessage', { chat_id: m.chat.id, text: o[Math.floor(Math.random() * o.length)], reply_markup: { inline_keyboard: [kb.inline_keyboard[0]] } });
         } else {
           const r = answer(text);
           await tg(env, 'sendMessage', { chat_id: m.chat.id, text: r.text, reply_markup: r.kb === 'both' ? KEYBOARD : APP_ONLY });
