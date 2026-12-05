@@ -17,3 +17,9 @@ id = "3bbaa308450d4d78a5daa63110f6549e"
 # Напоминания тренера: раз в час, по времени каждого человека шлём в 9:00 и 20:00
 [triggers]
 crons = ["0 * * * *"]
+
+# Статистика: кто заходит и тренируется (хеш Telegram ID, страна, язык, даты). ADMIN_IDS задаётся в панели Cloudflare.
+[[d1_databases]]
+binding = "DB"
+database_name = "grindpash-stats"
+database_id = "e8100de1-201f-4bc1-bf79-91bb658f4c6b"

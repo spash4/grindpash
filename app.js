@@ -463,7 +463,7 @@
   }
 
   /* ---------------- views / routing ---------------- */
-  var VIEWS = ['onb', 'home', 'train', 'sess', 'hd', 'food', 'prof', 'sp', 'mp'];
+  var VIEWS = ['onb', 'home', 'train', 'sess', 'hd', 'food', 'prof', 'sp', 'mp', 'adm'];
   var cur = 'train';
   function show(v) {
     cur = v;
@@ -471,9 +471,9 @@
     document.body.classList.toggle('in-session', v === 'sess' || v === 'onb');
     $('tabs').hidden = v === 'onb';
     $('s-foot').hidden = v !== 'sess';
-    var tab = v === 'sess' || v === 'hd' ? 'train' : v === 'sp' ? 'home' : v === 'mp' ? mpFrom : v;
+    var tab = v === 'sess' || v === 'hd' ? 'train' : v === 'sp' ? 'home' : v === 'mp' ? mpFrom : v === 'adm' ? 'prof' : v;
     document.querySelectorAll('#tabs button').forEach(function (b) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    if (v === 'home') renderHome(); if (v === 'train') renderTrain(); if (v === 'food') renderFood(); if (v === 'prof') renderProf(); if (v === 'sess') renderSess(); if (v === 'sp') renderSp(); if (v === 'mp') renderMp();
+    if (v === 'home') renderHome(); if (v === 'train') renderTrain(); if (v === 'food') renderFood(); if (v === 'prof') renderProf(); if (v === 'sess') renderSess(); if (v === 'sp') renderSp(); if (v === 'mp') renderMp(); if (v === 'adm') renderAdm();
     syncBack(); window.scrollTo(0, 0);
   }
   document.querySelectorAll('#tabs button').forEach(function (b) { b.addEventListener('click', function () { haptic(); show(b.dataset.tab); }); });
@@ -481,7 +481,7 @@
     if (!inTg) return;
     try { if (!$('sheet-bg').hidden || (cur !== 'home' && cur !== 'onb')) tg.BackButton.show(); else tg.BackButton.hide(); } catch (e) {}
   }
-  function goBack() { if (!$('sheet-bg').hidden) return closeSheet(); if (cur === 'hd' || cur === 'sess') show('train'); else if (cur === 'mp') show(mpFrom); else if (cur !== 'home' && cur !== 'onb') show('home'); }
+  function goBack() { if (!$('sheet-bg').hidden) return closeSheet(); if (cur === 'hd' || cur === 'sess') show('train'); else if (cur === 'mp') show(mpFrom); else if (cur === 'adm') show('prof'); else if (cur !== 'home' && cur !== 'onb') show('home'); }
   if (inTg) { try { tg.BackButton.onClick(goBack); } catch (e) {} }
 
   /* ---------------- sheet ---------------- */
@@ -1100,6 +1100,7 @@
     var val = JSON.stringify(L); if (val.length > 4000) { L.ex.forEach(function (x) { x.s = x.s.slice(0, 6); }); val = JSON.stringify(L); }
     Store.set('w_' + ts, val);
     S.logs.unshift(L);
+    statPing('workout');
     /* сделал текущую или более позднюю тренировку этой недели — следующей становится та, что после неё */
     if (D.wk === S.prof.wk && D.day >= S.prof.day && (D.prog || 'ul') === progKey()) advanceFrom(D.wk, D.day);
     var plans = {}; D.ex.forEach(function (x) { plans[x.n] = x.plan; });
@@ -1496,12 +1497,71 @@
   $('onb-go').addEventListener('click', function () {
     var v = readForm($('onb-form')); if (!v) return;
     S.prof = { v: 2, name: (user && user.first_name) || '', weight: v.weight, fat: v.fat, goal: v.goal, prog: 'ul', np: 1, wk: 1, day: 0, cycle: 1, since: today() };
-    Store.set('pr', S.prof); haptic('ok'); show('home');
+    Store.set('pr', S.prof); haptic('ok'); show('home'); statPing('open');
   });
 
 
+
+  /* ---------------- статистика и админка ---------------- */
+  /* раз в день сообщаем серверу «зашёл», после тренировки — «потренировался». Telegram ID на сервере не хранится, только его хеш. */
+  function statPing(ev) {
+    if (!inTg || !S.prof) return;
+    var day = today();
+    if (ev === 'open') { try { if (localStorage.getItem('gp-ping') === day) return; } catch (e) {} }
+    var fd = S.logs.length ? S.logs[S.logs.length - 1].date : (S.prof.fu || day);
+    var body = { init: tg.initData, ev: ev, l: I18.lang, p: tg.platform || '', w: S.logs.length, fd: fd };
+    fetch(API + '/ping', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j) return;
+      if (ev === 'open' && j.ok) { try { localStorage.setItem('gp-ping', day); } catch (e) {} }
+      try { if (j.admin) localStorage.setItem('gp-adm', '1'); else localStorage.removeItem('gp-adm'); } catch (e) {}
+      admBtn();
+    }).catch(function () {});
+  }
+  function admBtn() { var on = false; try { on = localStorage.getItem('gp-adm') === '1'; } catch (e) {} if ($('p-adm')) $('p-adm').hidden = !on; }
+  var CNAME = null;
+  function cname(c) {
+    if (c === 'XX' || !c) return 'Не определена';
+    try { if (!CNAME) CNAME = new Intl.DisplayNames(['ru'], { type: 'region' }); return CNAME.of(c) || c; } catch (e) { return c; }
+  }
+  function flag(c) { return /^[A-Z]{2}$/.test(c || '') && c !== 'XX' ? String.fromCodePoint.apply(null, c.split('').map(function (x) { return 127397 + x.charCodeAt(0); })) : '🏳️'; }
+  var ADM_SEG = [['train', 'Тренируются', 'была тренировка за последние 14 дней'], ['look', 'Заходят, но не тренируются', 'заходили за 14 дней, тренировок за это время нет'], ['once', 'Зашли один раз и всё', 'один день в приложении, ни одной тренировки'], ['gone', 'Пропали', 'не заходили больше 14 дней']];
+  var LANG_N = { ru: 'Русский', uk: 'Українська', en: 'English' };
+  var PLAT_N = { ios: 'iPhone / iPad', android: 'Android', android_x: 'Android', tdesktop: 'Telegram Desktop', macos: 'Mac', weba: 'Telegram Web', webk: 'Telegram Web', web: 'Telegram Web', unigram: 'Unigram' };
+  function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+  function admChart(days, key, cls, sub) {
+    var mx = Math.max.apply(null, days.map(function (d) { return d[key]; }).concat([1]));
+    return '<div class="adm-chart">' + days.map(function (d) {
+      var hgt = Math.round(d[key] / mx * 100), s = sub ? Math.min(d[sub], d[key]) : 0, sh = Math.round(s / mx * 100);
+      return '<div title="' + d.day + ': ' + d[key] + '"><i class="' + cls + '" style="height:' + (hgt - sh) + '%"></i>' + (sub ? '<i class="n" style="height:' + sh + '%"></i>' : '') + '</div>';
+    }).join('') + '</div><div class="adm-ax"><span>' + days[0].day.slice(5).split('-').reverse().join('.') + '</span><span>' + days[days.length - 1].day.slice(5).split('-').reverse().join('.') + '</span></div>';
+  }
+  function renderAdm() {
+    var el = $('adm-body');
+    el.innerHTML = '<div class="adm-h"><span class="label">GrindPash</span><h1>Админка</h1><p class="muted small">Загружаю статистику…</p></div>';
+    if (!inTg) { el.innerHTML += '<p class="muted">Открой приложение через Telegram.</p>'; return; }
+    fetch(API + '/admin', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData }) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) { el.innerHTML = '<div class="adm-h"><h1>Админка</h1><p class="muted">' + (j && j.error === 'forbidden' ? 'Нет доступа.' : j && j.error === 'auth' ? 'Сессия устарела. Закрой и открой приложение заново.' : 'Не получилось загрузить. Попробуй позже.') + '</p></div>'; return; }
+      var T = j.total, n = T.n || 0, d = j.days;
+      var h = '<div class="adm-h"><span class="label">GrindPash · сегодня ' + j.today.split('-').reverse().join('.') + '</span><h1>Админка</h1></div>';
+      h += '<div class="adm-grid">' + [[n, 'всего людей'], [T.nt || 0, 'новых сегодня'], [T.at || 0, 'заходили сегодня'], [T.a7 || 0, 'за 7 дней'], [T.a30 || 0, 'за 30 дней'], [j.w7 || 0, 'тренировок за 7 дней']].map(function (x) { return '<div class="stat"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
+      h += '<div class="card"><h2>Кто как пользуется</h2><div class="adm-seg">' + ADM_SEG.map(function (s) { var v = j.segs[s[0]] || 0; return '<div class="r"><b>' + s[1] + '</b><span>' + v + ' · ' + pct(v, n) + '%</span><div class="bar"><i style="width:' + pct(v, n) + '%"></i></div><small>' + s[2] + '</small></div>'; }).join('') + '</div></div>';
+      h += '<div class="card"><h2>Активные по дням</h2><div class="adm-leg"><span><b style="background:#5a5a5a"></b>заходили</span><span><b style="background:#f26a45"></b>из них новые</span></div>' + admChart(d.map(function (x) { return { day: x.day, a: x.a, n: x.n }; }), 'a', '', 'n') + '</div>';
+      h += '<div class="card"><h2>Тренировки по дням</h2>' + admChart(d, 'w', 'w') + '</div>';
+      h += '<div class="card"><h2>Страны</h2><table class="adm-t"><tr><th>Страна</th><th>Людей</th><th>%</th><th>Тренир.</th></tr>' + j.countries.map(function (c) { return '<tr><td>' + flag(c.c) + ' ' + esc(cname(c.c)) + '</td><td>' + c.n + '</td><td>' + pct(c.n, n) + '%</td><td>' + (c.t || 0) + '</td></tr>'; }).join('') + '</table><p class="muted small" style="margin-top:8px">Страна — по IP в момент захода. С VPN покажет страну VPN. «Тренир.» — тренировались за 14 дней.</p></div>';
+      h += '<div class="card"><h2>Язык и платформа</h2><table class="adm-t">' + j.langs.map(function (x) { return '<tr><td>' + (LANG_N[x.l] || esc(x.l)) + '</td><td>' + x.n + '</td><td>' + pct(x.n, n) + '%</td></tr>'; }).join('') + '</table><table class="adm-t" style="margin-top:10px">' + j.platforms.map(function (x) { return '<tr><td>' + esc(PLAT_N[x.p] || x.p) + '</td><td>' + x.n + '</td><td>' + pct(x.n, n) + '%</td></tr>'; }).join('') + '</table></div>';
+      h += '<p class="muted small">Считаются те, кто открыл приложение после обновления 2.2. Тренировки до этого берутся из истории человека, когда он зайдёт.</p>';
+      h += '<button type="button" class="btn ghost" id="adm-ref">Обновить</button>';
+      el.innerHTML = h;
+      $('adm-ref').addEventListener('click', function () { haptic(); renderAdm(); });
+    }).catch(function () { el.innerHTML = '<div class="adm-h"><h1>Админка</h1><p class="muted">Нет связи с сервером. Попробуй позже.</p></div>'; });
+  }
+  $('p-adm').addEventListener('click', function () { haptic(); show('adm'); });
+  $('adm-close').addEventListener('click', function () { show('prof'); });
+  admBtn();
+  if (user && user.id) $('p-id').textContent = ' · ID ' + user.id;
+
   /* ---------------- версия и язык ---------------- */
-  var APP_VER = '2.1';
+  var APP_VER = '2.2';
   var NEWS = {
     '2.1': ['Полноэкранный режим: на телефоне ферма открывается на весь экран, а свайп вниз больше не сворачивает её посреди тренировки.'],
     '2.0': ['Приложение теперь на трёх языках: русский, украинский и английский. Язык меняется в профиле.',
@@ -1510,7 +1570,7 @@
       'Исправлено: экран тренировок не открывался полностью, пока не выбрана программа.']
   };
   function newsSheet(v) {
-    v = v || APP_VER;
+    v = v || (NEWS[APP_VER] ? APP_VER : Object.keys(NEWS)[0]);
     openSheet('GrindPash ' + v, t1('Что нового'), '<ul class="news">' + (NEWS[v] || []).map(function (s) { return '<li>' + esc(t1(s)) + '</li>'; }).join('') + '</ul><button type="button" class="btn" id="nw-ok" style="margin-top:14px">' + t1('Понятно') + '</button>', function (b) { b.querySelector('#nw-ok').addEventListener('click', function () { closeSheet(); }); });
   }
   function langChips(el) {
@@ -1538,7 +1598,7 @@
       S.prof = parseJ(o.pr, null); S.custom = parseJ(o.cp, []); S.recent = parseJ(o.fr, []); S.draft = parseJ(o.wd, null); S.rest = parseJ(o.rs, {}); S.swap = parseJ(o.sw, {}); if (S.prof) { setProg(progKey()); if (S.prof.wk > WK) { S.prof.wk = 1; S.prof.day = 0; } }
       S.logs = wk.map(function (k) { return parseJ(o[k], null); }).filter(Boolean).sort(function (a, b) { return b.ts - a.ts; });
       if (!S.prof) { try { localStorage.setItem('gp-ver', APP_VER); } catch (e) {} profForm($('onb-form'), null); show('onb'); }
-      else { show(S.draft ? 'train' : 'home'); newsOnce(); coachPopOnce(); remSync(); }
+      else { show(S.draft ? 'train' : 'home'); newsOnce(); coachPopOnce(); remSync(); statPing('open'); }
     });
   });
 })();

@@ -471,6 +471,97 @@ async function barcodeApi(request, env, url) {
 }
 
 
+/* ---------- статистика (Cloudflare D1, привязка DB) ----------
+ * /ping — приложение сообщает «зашёл сегодня» (раз в день) и «закончил тренировку». Нужна подпись initData.
+ *   Храним: хеш Telegram ID (сам ID не храним), страну по IP (Cloudflare), язык, платформу, даты и счётчики.
+ * /admin — сводка для владельца. Доступ только если Telegram ID есть в переменной ADMIN_IDS (через запятую).
+ */
+const STATS_SQL = [
+  'CREATE TABLE IF NOT EXISTS users (uid TEXT PRIMARY KEY, first_day TEXT, last_day TEXT, country TEXT, lang TEXT, platform TEXT, open_days INTEGER DEFAULT 1, workouts INTEGER DEFAULT 0, last_workout_day TEXT)',
+  'CREATE TABLE IF NOT EXISTS act (day TEXT, uid TEXT, opens INTEGER DEFAULT 0, workouts INTEGER DEFAULT 0, PRIMARY KEY (day, uid))',
+  'CREATE INDEX IF NOT EXISTS act_day ON act(day)',
+];
+let statsReady = false;
+async function statsInit(env) {
+  if (statsReady) return;
+  await env.DB.batch(STATS_SQL.map((q) => env.DB.prepare(q)));
+  statsReady = true;
+}
+function kyivDay(ms) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+}
+async function uidOf(id, token) {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey('raw', enc.encode('gp-stats:' + token), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, enc.encode(String(id)))).slice(0, 24);
+}
+function isAdmin(env, id) {
+  return String(env.ADMIN_IDS || '').split(',').map((x) => x.trim()).filter(Boolean).includes(String(id));
+}
+async function pingApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  const raw = await request.text();
+  if (raw.length > 6000) return json({ error: 'size' }, 413);
+  let b; try { b = JSON.parse(raw); } catch (e) { return json({ error: 'json' }, 400); }
+  const user = await checkInit(b.init, env.BOT_TOKEN);
+  if (!user) return json({ error: 'auth' }, 401);
+  const admin = isAdmin(env, user.id);
+  if (!env.DB) return json({ ok: false, admin });
+  await statsInit(env);
+  const uid = await uidOf(user.id, env.BOT_TOKEN), day = kyivDay(Date.now());
+  const country = String((request.cf && request.cf.country) || 'XX').slice(0, 2).toUpperCase();
+  const lang = ['ru', 'uk', 'en'].includes(b.l) ? b.l : 'ru';
+  const platform = String(b.p || '').replace(/[^a-z_]/gi, '').slice(0, 16) || 'unknown';
+  const fd = /^\d{4}-\d{2}-\d{2}$/.test(String(b.fd || '')) && b.fd <= day && b.fd >= '2026-01-01' ? b.fd : day;
+  const total = Math.max(0, Math.min(5000, Math.floor(Number(b.w) || 0)));
+  const workout = b.ev === 'workout' ? 1 : 0;
+  const cur = await env.DB.prepare('SELECT opens, workouts FROM act WHERE day = ? AND uid = ?').bind(day, uid).first();
+  if (cur && cur.opens + cur.workouts > 60) return json({ ok: true, admin });
+  await env.DB.batch([
+    env.DB.prepare(
+      'INSERT INTO users (uid, first_day, last_day, country, lang, platform, open_days, workouts, last_workout_day) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?8) ' +
+      'ON CONFLICT(uid) DO UPDATE SET open_days = users.open_days + (users.last_day <> excluded.last_day), last_day = excluded.last_day, ' +
+      'first_day = MIN(users.first_day, excluded.first_day), country = excluded.country, lang = excluded.lang, platform = excluded.platform, ' +
+      'workouts = MAX(users.workouts + ?9, excluded.workouts), last_workout_day = COALESCE(excluded.last_workout_day, users.last_workout_day)'
+    ).bind(uid, fd, day, country, lang, platform, total, workout ? day : null, workout),
+    env.DB.prepare('INSERT INTO act (day, uid, opens, workouts) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(day, uid) DO UPDATE SET opens = act.opens + ?3, workouts = act.workouts + ?4')
+      .bind(day, uid, workout ? 0 : 1, workout),
+  ]);
+  return json({ ok: true, admin });
+}
+async function adminApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  let b; try { b = JSON.parse(await request.text()); } catch (e) { return json({ error: 'json' }, 400); }
+  const user = await checkInit(b.init, env.BOT_TOKEN);
+  if (!user) return json({ error: 'auth' }, 401);
+  if (!isAdmin(env, user.id)) return json({ error: 'forbidden' }, 403);
+  if (!env.DB) return json({ error: 'storage' }, 503);
+  await statsInit(env);
+  const now = Date.now(), today = kyivDay(now), d = (n) => kyivDay(now - n * 864e5);
+  const d7 = d(6), d14 = d(13), d30 = d(29);
+  const seg = "CASE WHEN last_workout_day >= ?1 THEN 'train' WHEN open_days <= 1 AND workouts = 0 AND last_day < ?2 THEN 'once' WHEN last_day >= ?1 THEN 'look' ELSE 'gone' END";
+  const q = (sql, ...a) => env.DB.prepare(sql).bind(...a);
+  const r = await env.DB.batch([
+    q('SELECT COUNT(*) n, SUM(first_day = ?1) nt, SUM(last_day = ?1) at, SUM(last_day >= ?2) a7, SUM(last_day >= ?3) a30, SUM(workouts) w FROM users', today, d7, d30),
+    q('SELECT ' + seg + ' s, COUNT(*) n FROM users GROUP BY s', d14, today),
+    q('SELECT country c, COUNT(*) n, SUM(last_workout_day >= ?1) t, SUM(last_day >= ?2) a FROM users GROUP BY country ORDER BY n DESC LIMIT 40', d14, d7),
+    q('SELECT lang l, COUNT(*) n FROM users GROUP BY lang ORDER BY n DESC'),
+    q('SELECT platform p, COUNT(*) n FROM users GROUP BY platform ORDER BY n DESC'),
+    q('SELECT day, COUNT(*) a, SUM(workouts) w FROM act WHERE day >= ?1 GROUP BY day', d30),
+    q('SELECT first_day day, COUNT(*) n FROM users WHERE first_day >= ?1 GROUP BY first_day', d30),
+    q('SELECT SUM(workouts) w FROM act WHERE day >= ?1', d7),
+  ]);
+  const days = {};
+  for (let i = 29; i >= 0; i--) days[d(i)] = { day: d(i), a: 0, w: 0, n: 0 };
+  r[5].results.forEach((x) => { if (days[x.day]) { days[x.day].a = x.a; days[x.day].w = x.w || 0; } });
+  r[6].results.forEach((x) => { if (days[x.day]) days[x.day].n = x.n; });
+  const segs = { train: 0, look: 0, once: 0, gone: 0 };
+  r[1].results.forEach((x) => { segs[x.s] = x.n; });
+  return json({ ok: true, today, total: r[0].results[0], w7: (r[7].results[0] || {}).w || 0, segs, countries: r[2].results, langs: r[3].results, platforms: r[4].results, days: Object.values(days) });
+}
+
 /* ---------- напоминания тренера (KV, привязка BC; данные в metadata ключа rem:<id>) ----------
  * Приложение присылает расписание: дни недели и названия тренировок, часовой пояс.
  * Cron раз в час: в 9:00 по времени человека — «сегодня тренировка», в 20:00 — «завтра тренировка».
@@ -556,6 +647,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/bc' || url.pathname.startsWith('/bc/')) return barcodeApi(request, env, url);
     if (url.pathname === '/rem') return remApi(request, env);
+    if (url.pathname === '/ping') return pingApi(request, env);
+    if (url.pathname === '/admin') return adminApi(request, env);
     const secret = await secretOf(env.BOT_TOKEN);
 
     if (request.method === 'GET' && url.pathname === '/setup') {

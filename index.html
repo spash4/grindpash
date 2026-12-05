@@ -318,6 +318,30 @@ body.in-session nav.tabs { display: none; }
 /* гайд по спортпиту */
 #v-sp { position: relative; }
 #v-mp { position: relative; }
+#v-adm { position: relative; }
+.adm-h { padding-top: 52px; display: flex; flex-direction: column; gap: 4px; }
+.adm-h h1 { font-size: 34px; line-height: 1; }
+.adm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.adm-grid .stat b { font-size: 24px; }
+.adm-seg { display: flex; flex-direction: column; gap: 10px; }
+.adm-seg .r { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 14px; }
+.adm-seg .r small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.adm-seg .bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--panel2); overflow: hidden; }
+.adm-seg .bar i { display: block; height: 100%; background: #f26a45; border-radius: 4px; }
+.adm-chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; border-bottom: 1px solid var(--line); }
+.adm-chart div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; height: 100%; }
+.adm-chart i { display: block; background: #5a5a5a; border-radius: 2px 2px 0 0; }
+.adm-chart i.n { background: #f26a45; border-radius: 0; }
+.adm-chart i.w { background: var(--fg); }
+.adm-ax { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.adm-leg { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.adm-leg b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.adm-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.adm-t th { text-align: right; font-weight: 500; color: var(--muted); font-size: 12px; padding: 0 0 6px; }
+.adm-t th:first-child, .adm-t td:first-child { text-align: left; }
+.adm-t td { text-align: right; padding: 7px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.adm-t td + td, .adm-t th + th { padding-left: 10px; }
+
 .mp-hero { border-radius: 18px; border: 1px solid var(--line); background: radial-gradient(120% 90% at 80% 0%, #2a2a2a, #0d0d0d 70%); padding: 64px 18px 20px; display: flex; flex-direction: column; gap: 6px; }
 .mp-hero h1 { font-size: 34px; line-height: 1; }
 .mp-hero p { font-size: 14px; color: var(--muted); line-height: 1.45; }
@@ -481,6 +505,12 @@ body.in-session nav.tabs { display: none; }
     <div class="stack" id="mp-body" style="gap:14px"></div>
   </section>
 
+  <!-- ADMIN -->
+  <section class="view" id="v-adm" hidden translate="no">
+    <button class="x sp-x" id="adm-close" type="button" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div class="stack" id="adm-body" style="gap:14px"></div>
+  </section>
+
   <!-- FOOD -->
   <section class="view" id="v-food" hidden>
     <div id="coach-food" hidden></div>
@@ -519,7 +549,8 @@ body.in-session nav.tabs { display: none; }
       <div class="stack" style="margin-top:12px"><p class="muted small">Найди картинку, где фигура больше всего похожа на твою. Таблицу можно листать в сторону.</p><div class="scroll"><img src="tech/fat.jpg" alt="Мужская фигура при 5, 10, 15, 20, 25, 30 и 35 процентах жира" width="1536" height="1024" loading="lazy"></div></div></details>
     <p class="muted small" id="p-store"></p>
     <a class="btn ghost" href="https://t.me/grindpash" id="p-chan" style="text-decoration:none">Канал GrindPash</a>
-    <p class="ver"><span translate="no" id="p-ver">GrindPash</span> · <button type="button" class="linkb" id="p-new">Что нового</button></p>
+    <button class="btn ghost" id="p-adm" type="button" hidden translate="no">📊 Админка</button>
+    <p class="ver"><span translate="no" id="p-ver">GrindPash</span> · <button type="button" class="linkb" id="p-new">Что нового</button><span translate="no" id="p-id"></span></p>
   </section>
 </div>
 
@@ -541,7 +572,7 @@ body.in-session nav.tabs { display: none; }
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=919ae138" data-v="01315c32"></script>
-<script src="app.js?v=65a6dd26f8"></script>
+<script src="i18n.js?v=919ae138" data-v="419ebb5e"></script>
+<script src="app.js?v=f0026a1703"></script>
 </body>
 </html>
