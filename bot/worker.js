@@ -517,7 +517,7 @@ async function pingApi(request, env) {
   const total = Math.max(0, Math.min(5000, Math.floor(Number(b.w) || 0)));
   const workout = b.ev === 'workout' ? 1 : 0;
   const cur = await env.DB.prepare('SELECT opens, workouts FROM act WHERE day = ? AND uid = ?').bind(day, uid).first();
-  if (cur && cur.opens + cur.workouts > 60) return json({ ok: true, admin });
+  if (cur && cur.opens + cur.workouts > 100) return json({ ok: true, admin });
   await env.DB.batch([
     env.DB.prepare(
       'INSERT INTO users (uid, first_day, last_day, country, lang, platform, open_days, workouts, last_workout_day) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?8) ' +
@@ -528,7 +528,24 @@ async function pingApi(request, env) {
     env.DB.prepare('INSERT INTO act (day, uid, opens, workouts) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(day, uid) DO UPDATE SET opens = act.opens + ?3, workouts = act.workouts + ?4')
       .bind(day, uid, workout ? 0 : 1, workout),
   ]);
+  if (b.hist && typeof b.hist === 'object') await statsHist(env, uid, day, b.hist);
   return json({ ok: true, admin });
+}
+/* разовая подгрузка истории с телефона: дни тренировок и дни с записями еды (до подключения статистики сервер их не видел) */
+async function statsHist(env, uid, today, h) {
+  const okd = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x)) && x >= '2026-01-01' && x < today;
+  const w = {}, days = {};
+  if (h.w && typeof h.w === 'object') for (const [d, n] of Object.entries(h.w).slice(0, 200)) if (okd(d)) { w[d] = Math.max(0, Math.min(10, Math.floor(Number(n) || 0))); days[d] = 1; }
+  if (Array.isArray(h.f)) for (const d of h.f.slice(0, 200)) if (okd(d)) days[d] = 1;
+  const list = Object.keys(days).sort().slice(-200);
+  const since = okd(h.s) ? h.s : null;
+  const first = [list[0], since].filter(Boolean).sort()[0];
+  const lastW = Object.keys(w).filter((d) => w[d] > 0).sort().pop() || null;
+  const st = list.map((d) => env.DB.prepare('INSERT OR IGNORE INTO act (day, uid, opens, workouts) VALUES (?1, ?2, 0, ?3)').bind(d, uid, w[d] || 0));
+  st.push(env.DB.prepare('UPDATE users SET first_day = MIN(first_day, COALESCE(?2, first_day)), open_days = MAX(open_days, ?3), ' +
+    'last_workout_day = CASE WHEN ?4 IS NOT NULL AND (last_workout_day IS NULL OR last_workout_day < ?4) THEN ?4 ELSE last_workout_day END WHERE uid = ?1')
+    .bind(uid, first || null, list.length + 1, lastW));
+  await env.DB.batch(st);
 }
 async function adminApi(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -549,17 +566,18 @@ async function adminApi(request, env) {
     q('SELECT country c, COUNT(*) n, SUM(last_workout_day >= ?1) t, SUM(last_day >= ?2) a FROM users GROUP BY country ORDER BY n DESC LIMIT 40', d14, d7),
     q('SELECT lang l, COUNT(*) n FROM users GROUP BY lang ORDER BY n DESC'),
     q('SELECT platform p, COUNT(*) n FROM users GROUP BY platform ORDER BY n DESC'),
-    q('SELECT day, COUNT(*) a, SUM(workouts) w FROM act WHERE day >= ?1 GROUP BY day', d30),
+    q('SELECT day, COUNT(*) a, SUM(workouts) w, SUM(opens) s FROM act WHERE day >= ?1 GROUP BY day', d30),
     q('SELECT first_day day, COUNT(*) n FROM users WHERE first_day >= ?1 GROUP BY first_day', d30),
     q('SELECT SUM(workouts) w FROM act WHERE day >= ?1', d7),
+    q('SELECT SUM(CASE WHEN day = ?1 THEN opens ELSE 0 END) st, SUM(opens) s7 FROM act WHERE day >= ?2', today, d7),
   ]);
   const days = {};
-  for (let i = 29; i >= 0; i--) days[d(i)] = { day: d(i), a: 0, w: 0, n: 0 };
-  r[5].results.forEach((x) => { if (days[x.day]) { days[x.day].a = x.a; days[x.day].w = x.w || 0; } });
+  for (let i = 29; i >= 0; i--) days[d(i)] = { day: d(i), a: 0, w: 0, n: 0, s: 0 };
+  r[5].results.forEach((x) => { if (days[x.day]) { days[x.day].a = x.a; days[x.day].w = x.w || 0; days[x.day].s = x.s || 0; } });
   r[6].results.forEach((x) => { if (days[x.day]) days[x.day].n = x.n; });
   const segs = { train: 0, look: 0, once: 0, gone: 0 };
   r[1].results.forEach((x) => { segs[x.s] = x.n; });
-  return json({ ok: true, today, total: r[0].results[0], w7: (r[7].results[0] || {}).w || 0, segs, countries: r[2].results, langs: r[3].results, platforms: r[4].results, days: Object.values(days) });
+  return json({ ok: true, today, total: r[0].results[0], w7: (r[7].results[0] || {}).w || 0, sess: r[8].results[0] || {}, segs, countries: r[2].results, langs: r[3].results, platforms: r[4].results, days: Object.values(days) });
 }
 
 /* ---------- напоминания тренера (KV, привязка BC; данные в metadata ключа rem:<id>) ----------

@@ -1506,13 +1506,18 @@
   /* раз в день сообщаем серверу «зашёл», после тренировки — «потренировался». Telegram ID на сервере не хранится, только его хеш. */
   function statPing(ev) {
     if (!inTg || !S.prof) return;
-    var day = today();
-    if (ev === 'open') { try { if (localStorage.getItem('gp-ping') === day) return; } catch (e) {} }
-    var fd = S.logs.length ? S.logs[S.logs.length - 1].date : (S.prof.fu || day);
+    var day = today(), bf = '1';
+    try { bf = localStorage.getItem('gp-bf') || ''; } catch (e) {}
+    var fd = [S.prof.since, S.logs.length ? S.logs[S.logs.length - 1].date : '', S.prof.fu].filter(Boolean).sort()[0] || day;
     var body = { init: tg.initData, ev: ev, l: I18.lang, p: tg.platform || '', w: S.logs.length, fd: fd };
+    /* один раз отправляем историю: в какие дни были тренировки и записи еды — чтобы в статистике были и старые пользователи */
+    if (ev === 'open' && bf !== '1') {
+      var hw = {}; S.logs.forEach(function (L) { if (L.date && L.date < day) hw[L.date] = (hw[L.date] || 0) + 1; });
+      body.hist = { w: hw, f: (S.fdays || []).filter(function (d) { return d < day; }).slice(-200), s: S.prof.since || '' };
+    }
     fetch(API + '/ping', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j) return;
-      if (ev === 'open' && j.ok) { try { localStorage.setItem('gp-ping', day); } catch (e) {} }
+      if (body.hist && j.ok) { try { localStorage.setItem('gp-bf', '1'); } catch (e) {} }
       try { if (j.admin) localStorage.setItem('gp-adm', '1'); else localStorage.removeItem('gp-adm'); } catch (e) {}
       admBtn();
     }).catch(function () {});
@@ -1543,13 +1548,15 @@
       if (!j || !j.ok) { el.innerHTML = '<div class="adm-h"><h1>Админка</h1><p class="muted">' + (j && j.error === 'forbidden' ? 'Нет доступа.' : j && j.error === 'auth' ? 'Сессия устарела. Закрой и открой приложение заново.' : 'Не получилось загрузить. Попробуй позже.') + '</p></div>'; return; }
       var T = j.total, n = T.n || 0, d = j.days;
       var h = '<div class="adm-h"><span class="label">GrindPash · сегодня ' + j.today.split('-').reverse().join('.') + '</span><h1>Админка</h1></div>';
-      h += '<div class="adm-grid">' + [[n, 'всего людей'], [T.nt || 0, 'новых сегодня'], [T.at || 0, 'заходили сегодня'], [T.a7 || 0, 'за 7 дней'], [T.a30 || 0, 'за 30 дней'], [j.w7 || 0, 'тренировок за 7 дней']].map(function (x) { return '<div class="stat"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
+      var SS = j.sess || {};
+      h += '<div class="adm-grid">' + [[n, 'всего людей'], [T.nt || 0, 'новых сегодня'], [T.at || 0, 'заходили сегодня'], [T.a7 || 0, 'за 7 дней'], [T.a30 || 0, 'за 30 дней'], [j.w7 || 0, 'тренировок за 7 дней'], [SS.st || 0, 'сессий сегодня'], [SS.s7 || 0, 'сессий за 7 дней'], [(T.a7 ? Math.round((SS.s7 || 0) / T.a7 * 10) / 10 : 0).toString().replace('.', ','), 'сессий на человека за 7 дней']].map(function (x) { return '<div class="stat"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
       h += '<div class="card"><h2>Кто как пользуется</h2><div class="adm-seg">' + ADM_SEG.map(function (s) { var v = j.segs[s[0]] || 0; return '<div class="r"><b>' + s[1] + '</b><span>' + v + ' · ' + pct(v, n) + '%</span><div class="bar"><i style="width:' + pct(v, n) + '%"></i></div><small>' + s[2] + '</small></div>'; }).join('') + '</div></div>';
       h += '<div class="card"><h2>Активные по дням</h2><div class="adm-leg"><span><b style="background:#5a5a5a"></b>заходили</span><span><b style="background:#f26a45"></b>из них новые</span></div>' + admChart(d.map(function (x) { return { day: x.day, a: x.a, n: x.n }; }), 'a', '', 'n') + '</div>';
+      h += '<div class="card"><h2>Сессии по дням</h2><p class="muted small">Сколько раз открывали приложение</p>' + admChart(d, 's', '') + '</div>';
       h += '<div class="card"><h2>Тренировки по дням</h2>' + admChart(d, 'w', 'w') + '</div>';
       h += '<div class="card"><h2>Страны</h2><table class="adm-t"><tr><th>Страна</th><th>Людей</th><th>%</th><th>Тренир.</th></tr>' + j.countries.map(function (c) { return '<tr><td>' + flag(c.c) + ' ' + esc(cname(c.c)) + '</td><td>' + c.n + '</td><td>' + pct(c.n, n) + '%</td><td>' + (c.t || 0) + '</td></tr>'; }).join('') + '</table><p class="muted small" style="margin-top:8px">Страна — по IP в момент захода. С VPN покажет страну VPN. «Тренир.» — тренировались за 14 дней.</p></div>';
       h += '<div class="card"><h2>Язык и платформа</h2><table class="adm-t">' + j.langs.map(function (x) { return '<tr><td>' + (LANG_N[x.l] || esc(x.l)) + '</td><td>' + x.n + '</td><td>' + pct(x.n, n) + '%</td></tr>'; }).join('') + '</table><table class="adm-t" style="margin-top:10px">' + j.platforms.map(function (x) { return '<tr><td>' + esc(PLAT_N[x.p] || x.p) + '</td><td>' + x.n + '</td><td>' + pct(x.n, n) + '%</td></tr>'; }).join('') + '</table></div>';
-      h += '<p class="muted small">Считаются те, кто открыл приложение после обновления 2.2. Тренировки до этого берутся из истории человека, когда он зайдёт.</p>';
+      h += '<p class="muted small">Сервер считает с обновления 2.2. Когда старый пользователь заходит в первый раз после него, телефон присылает его историю: дни тренировок и записей еды. Поэтому старые дни на графиках дозаполняются по мере того, как люди возвращаются. Сессии до 2.2 не восстановить — в истории только дни активности.</p>';
       h += '<button type="button" class="btn ghost" id="adm-ref">Обновить</button>';
       el.innerHTML = h;
       $('adm-ref').addEventListener('click', function () { haptic(); renderAdm(); });
@@ -1597,6 +1604,7 @@
       ups.forEach(function (k) { var u = parseJ(o[k], null); if (u) upToProg(k.slice(3), u); });
       S.prof = parseJ(o.pr, null); S.custom = parseJ(o.cp, []); S.recent = parseJ(o.fr, []); S.draft = parseJ(o.wd, null); S.rest = parseJ(o.rs, {}); S.swap = parseJ(o.sw, {}); if (S.prof) { setProg(progKey()); if (S.prof.wk > WK) { S.prof.wk = 1; S.prof.day = 0; } }
       S.logs = wk.map(function (k) { return parseJ(o[k], null); }).filter(Boolean).sort(function (a, b) { return b.ts - a.ts; });
+      S.fdays = keys.filter(function (k) { return /^f_\d{8}$/.test(k); }).map(function (k) { return k.slice(2, 6) + '-' + k.slice(6, 8) + '-' + k.slice(8, 10); }).sort();
       if (!S.prof) { try { localStorage.setItem('gp-ver', APP_VER); } catch (e) {} profForm($('onb-form'), null); show('onb'); }
       else { show(S.draft ? 'train' : 'home'); newsOnce(); coachPopOnce(); remSync(); statPing('open'); }
     });
