@@ -10,7 +10,12 @@
 
   var tg = window.Telegram && window.Telegram.WebApp;
   var inTg = !!(tg && tg.initData);
-  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#0a0a0a'); tg.setBackgroundColor('#0a0a0a'); } catch (e) {} }
+  if (tg) {
+    try { tg.ready(); tg.expand(); tg.setHeaderColor('#0a0a0a'); tg.setBackgroundColor('#0a0a0a'); } catch (e) {}
+    /* полноэкранный режим на телефонах (Bot API 8.0+); свайп вниз больше не сворачивает приложение посреди тренировки */
+    try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0') && /^(ios|android)/.test(tg.platform || '') && !tg.isFullscreen) tg.requestFullscreen(); } catch (e) {}
+    try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes(); } catch (e) {}
+  }
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
   var r1 = function (x) { return Math.round(x * 10) / 10; };
@@ -781,7 +786,7 @@
     var pr = S.prof, T = targets(), nm = (user && user.first_name) || pr.name;
     $('h-title').textContent = nm ? tt('Привет, %s', nm) : t1('Главная');
     var main;
-    if (pr.np) main = tile('t-main', IC.dumb, 'Выбери программу тренировок', 'Верх / Низ или Фулбади. С этого начинается твой прогресс.', 'main');
+    if (pr.np) main = tile('t-main', IC.dumb, 'Выбери программу тренировок', 'Верх / Низ, Фулбади или Сплит. С этого начинается твой прогресс.', 'main');
     else if (S.draft) main = tile('t-main', IC.dumb, 'Продолжить тренировку', esc(S.draft.title), 'main');
     else { var d = dayOf(pr.wk, pr.day); main = tile('t-main', IC.dumb, 'Следующая тренировка', esc(PROGS[progKey()].t + ' · ' + d.short + ' · ' + d.title), 'main'); }
     $('hub').innerHTML = main +
@@ -1496,8 +1501,9 @@
 
 
   /* ---------------- версия и язык ---------------- */
-  var APP_VER = '2.0';
+  var APP_VER = '2.1';
   var NEWS = {
+    '2.1': ['Полноэкранный режим: на телефоне ферма открывается на весь экран, а свайп вниз больше не сворачивает её посреди тренировки.'],
     '2.0': ['Приложение теперь на трёх языках: русский, украинский и английский. Язык меняется в профиле.',
       'Новая программа «Сплит»: спина + бицепс, грудь + трицепс, ноги + плечи.',
       'Рационы питания: меню на 3 дня под сушку, рекомпозицию и набор, граммы под твоё КБЖУ.',
