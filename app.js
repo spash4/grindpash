@@ -15,6 +15,16 @@
     /* полноэкранный режим на телефонах (Bot API 8.0+); свайп вниз больше не сворачивает приложение посреди тренировки */
     try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('8.0') && /^(ios|android)/.test(tg.platform || '') && !tg.isFullscreen) tg.requestFullscreen(); } catch (e) {}
     try { if (tg.isVersionAtLeast && tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes(); } catch (e) {}
+    /* отступ сверху в полноэкранном режиме: берём из SDK напрямую; если клиент не прислал зону под кнопки «Закрыть/⋯», подставляем её сами */
+    var safeTop = function () {
+      try {
+        var a = tg.safeAreaInset || {}, c = tg.contentSafeAreaInset || {}, top = (a.top || 0) + (c.top || 0);
+        if (tg.isFullscreen && /^(ios|android)/.test(tg.platform || '') && !(c.top > 0)) top = Math.max(top, (a.top || (tg.platform === 'ios' ? 47 : 28)) + 46);
+        document.documentElement.style.setProperty('--gp-sat', top + 'px');
+      } catch (e) {}
+    };
+    safeTop();
+    try { ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged', 'viewportChanged'].forEach(function (ev) { tg.onEvent(ev, safeTop); }); } catch (e) {}
   }
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
@@ -519,6 +529,36 @@
     food: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 1.5-3 4-3 7h3v11"/></svg>',
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h7"/></svg>'
   };
+  /* большие карточки главной: картинка home/<key>.webp (если есть в HOME_IMG), иначе фирменный фон с иконкой */
+  var HOME_IMG = [];
+  var ARR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  function hcard(id, key, ic, title, sub, n, cls) {
+    var img = HOME_IMG.indexOf(key) >= 0;
+    return '<button type="button" class="hc hc-' + key + (img ? ' has-img' : '') + (cls ? ' ' + cls : '') + '" id="' + id + '">' +
+      '<span class="hc-bg" aria-hidden="true">' + (img ? '<img src="home/' + key + '.webp" alt="" decoding="async">' : '<span class="hc-ic">' + ic + '</span>') + '</span>' +
+      '<span class="hc-sh" aria-hidden="true"></span>' +
+      '<span class="hc-n" aria-hidden="true">' + n + '</span>' +
+      '<span class="hc-tx"><b>' + title + '</b><span class="hc-s">' + sub + '</span></span>' +
+      '<span class="hc-go" aria-hidden="true">' + ARR + '</span></button>';
+  }
+  var hcIO = null;
+  function hcReveal(root) {
+    var cards = root.querySelectorAll('.hc');
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !('IntersectionObserver' in window)) { cards.forEach(function (c) { c.classList.add('in'); }); return; }
+    if (hcIO) hcIO.disconnect();
+    var q = 0;
+    hcIO = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var c = e.target; hcIO.unobserve(c);
+        c.style.transitionDelay = (q++ * 0.09) + 's';
+        requestAnimationFrame(function () { c.classList.add('in'); });
+        setTimeout(function () { q = Math.max(0, q - 1); c.style.transitionDelay = ''; }, 700);
+      });
+    }, { threshold: 0.18, rootMargin: '0px 0px -6% 0px' });
+    cards.forEach(function (c) { hcIO.observe(c); });
+  }
   function tile(id, ic, title, sub, cls) { return '<button type="button" class="tile' + (cls ? ' ' + cls : '') + '" id="' + id + '">' + ic + '<div><b>' + title + '</b><span style="display:block;margin-top:4px">' + sub + '</span></div></button>'; }
   /* ---------------- гайд по спортпиту (тот же текст, что в PDF sp/grindpash-sportpit.pdf) ---------------- */
   var SP = {
@@ -786,16 +826,17 @@
     var pr = S.prof, T = targets(), nm = (user && user.first_name) || pr.name;
     $('h-title').textContent = nm ? tt('Привет, %s', nm) : t1('Главная');
     var main;
-    if (pr.np) main = tile('t-main', IC.dumb, 'Выбери программу тренировок', 'Верх / Низ, Фулбади или Сплит. С этого начинается твой прогресс.', 'main');
-    else if (S.draft) main = tile('t-main', IC.dumb, 'Продолжить тренировку', esc(S.draft.title), 'main');
-    else { var d = dayOf(pr.wk, pr.day); main = tile('t-main', IC.dumb, 'Следующая тренировка', esc(PROGS[progKey()].t + ' · ' + d.short + ' · ' + d.title), 'main'); }
+    if (pr.np) main = hcard('t-main', 'train', IC.dumb, 'Выбери программу тренировок', 'Верх / Низ, Фулбади или Сплит. С этого начинается твой прогресс.', '01', 'main');
+    else if (S.draft) main = hcard('t-main', 'train', IC.dumb, 'Продолжить тренировку', esc(S.draft.title), '01', 'main');
+    else { var d = dayOf(pr.wk, pr.day); main = hcard('t-main', 'train', IC.dumb, 'Следующая тренировка', esc(PROGS[progKey()].t + ' · ' + d.short + ' · ' + d.title), '01', 'main'); }
     $('hub').innerHTML = main +
-      tile('t-prog', IC.list, 'Программы', pr.np ? 'Выбери свою' : 'Сейчас: ' + esc(PROGS[progKey()].t)) +
-      tile('t-kbju', IC.calc, 'Моё КБЖУ', T.kcal + ' ккал · Б ' + T.p + ' · Ж ' + T.f + ' · У ' + T.c) +
-      tile('t-food', IC.food, 'Питание', '<span id="t-food-s">Дневник еды и сканер штрих-кода</span>') +
-      tile('t-lib', IC.book, 'Техника упражнений', 'Все упражнения с картинками') +
-      tile('t-mp', MP_ICON, 'Рационы питания', '3 дня меню под твою цель — граммы под твоё КБЖУ', 'wide') +
-      tile('t-sp', SP_ICON, 'Гайд по спортпиту', 'Что брать и как принимать: 23 добавки', 'wide');
+      hcard('t-prog', 'prog', IC.list, 'Программы', pr.np ? 'Выбери свою' : 'Сейчас: ' + esc(PROGS[progKey()].t), '02') +
+      hcard('t-kbju', 'kbju', IC.calc, 'Моё КБЖУ', T.kcal + ' ккал · Б ' + T.p + ' · Ж ' + T.f + ' · У ' + T.c, '03') +
+      hcard('t-food', 'food', IC.food, 'Питание', '<span id="t-food-s">Дневник еды и сканер штрих-кода</span>', '04') +
+      hcard('t-lib', 'lib', IC.book, 'Техника упражнений', 'Все упражнения с картинками', '05') +
+      hcard('t-mp', 'mp', MP_ICON, 'Рационы питания', '3 дня меню под твою цель — граммы под твоё КБЖУ', '06') +
+      hcard('t-sp', 'sp', SP_ICON, 'Гайд по спортпиту', 'Что брать и как принимать: 23 добавки', '07');
+    hcReveal($('hub'));
     $('t-main').addEventListener('click', function () { haptic(); if (pr.np) progPicker(); else if (S.draft) show('sess'); else show('train'); });
     $('t-prog').addEventListener('click', function () { haptic(); progPicker(); });
     $('t-kbju').addEventListener('click', function () { haptic(); show('prof'); });
