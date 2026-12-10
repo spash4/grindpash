@@ -93,11 +93,11 @@ body.in-session nav.tabs { display: none; }
 #v-home h1 { font-family: var(--wide); font-weight: 800; font-size: clamp(26px, 7.6vw, 38px); line-height: 1.05; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .hub.big { display: flex; flex-direction: column; gap: 14px; }
 .hc { appearance: none; font: inherit; color: #fff; text-align: left; position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; min-height: 190px; padding: 0; border: 1px solid #262626; border-radius: 22px; overflow: hidden; cursor: pointer; isolation: isolate;
-  background: radial-gradient(120% 90% at 100% 0%, rgba(229,50,45,.30), rgba(229,50,45,0) 55%), radial-gradient(80% 70% at 0% 100%, #1d1d1d, #0f0f0f 70%); -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.13), rgba(255,255,255,0) 58%), radial-gradient(80% 70% at 0% 100%, #1d1d1d, #0f0f0f 70%); -webkit-tap-highlight-color: transparent;
   opacity: 0; transform: translateY(46px) scale(.96); transition: opacity .6s ease, transform .7s cubic-bezier(.2,.75,.2,1), border-color .2s; }
 .hc.in { opacity: 1; transform: none; }
 .hc.in:active { transform: scale(.98); transition-duration: .12s; }
-.hc.main { aspect-ratio: 4 / 3; border-color: #3a1715; }
+.hc.main { aspect-ratio: 4 / 3; border-color: #3a3a3a; }
 .hc-bg { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
 .hc-bg img { width: 100%; height: 100%; object-fit: cover; object-position: right center; display: block; transform: scale(1.14); transition: transform 1.3s cubic-bezier(.2,.75,.2,1); }
 .hc.in .hc-bg img { transform: scale(1); }
@@ -107,7 +107,7 @@ body.in-session nav.tabs { display: none; }
 .hc-sh { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.55) 62%, rgba(0,0,0,.9) 100%); }
 .hc.has-img .hc-sh { background: linear-gradient(90deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 60%), linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.6) 65%, rgba(0,0,0,.92) 100%); }
 .hc-n { position: absolute; left: 18px; top: 16px; font-family: var(--wide); font-weight: 700; font-size: 12px; letter-spacing: .12em; color: rgba(255,255,255,.55); }
-.hc.main .hc-n { color: var(--red); }
+.hc.main .hc-n { color: #fff; }
 .hc-tx { position: absolute; left: 18px; right: 72px; bottom: 18px; display: flex; flex-direction: column; gap: 6px; }
 .hc-tx b { font-family: var(--wide); font-weight: 800; font-size: clamp(19px, 5.6vw, 26px); line-height: 1.08; text-transform: uppercase; letter-spacing: -.01em; overflow-wrap: anywhere; hyphens: auto; text-shadow: 0 2px 18px rgba(0,0,0,.5); }
 .hc.main .hc-tx b { font-size: clamp(22px, 6.6vw, 30px); }
