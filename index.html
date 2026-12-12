@@ -375,6 +375,12 @@ body.in-session nav.tabs { display: none; }
 .mp-hero { border-radius: 18px; border: 1px solid var(--line); background: radial-gradient(120% 90% at 80% 0%, #2a2a2a, #0d0d0d 70%); padding: 64px 18px 20px; display: flex; flex-direction: column; gap: 6px; }
 .mp-hero h1 { font-size: 34px; line-height: 1; }
 .mp-hero p { font-size: 14px; color: var(--muted); line-height: 1.45; }
+.mp-hero { position: relative; overflow: hidden; min-height: 340px; justify-content: flex-end; }
+.mp-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 55%; z-index: 0; }
+.mp-hero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(10,10,10,.15) 0%, rgba(10,10,10,.55) 50%, rgba(10,10,10,.95) 100%); }
+.mp-hero > :not(.mp-hero-img) { position: relative; z-index: 2; }
+.mp-hero p { color: #cfcfcf; }
+.mp-img { display: block; width: calc(100% + 32px); max-width: none; margin: -16px -16px 0; aspect-ratio: 3 / 2; height: auto; object-fit: cover; border-radius: 13px 13px 0 0; background: #111; }
 .mp-g { grid-template-columns: repeat(3, 1fr); }
 .mp-g .goal { align-items: center; justify-content: center; text-align: center; padding: 10px 6px; }
 .mp-g .goal b { font-size: 12.5px; letter-spacing: 0; white-space: nowrap; }
@@ -602,7 +608,7 @@ body.in-session nav.tabs { display: none; }
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=919ae138" data-v="419ebb5e"></script>
-<script src="app.js?v=42c65ef6fe"></script>
+<script src="i18n.js?v=919ae138" data-v="79e923d9"></script>
+<script src="app.js?v=132d70e2b6"></script>
 </body>
 </html>
