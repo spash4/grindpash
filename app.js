@@ -1512,7 +1512,13 @@
     var pr = S.prof, T = targets();
     var nm = (user && (user.first_name || user.username)) || pr.name || 'Атлет';
     $('p-name').textContent = nm;
-    $('p-ava').innerHTML = user && user.photo_url ? '<img alt="" src="' + esc(user.photo_url) + '">' : esc(nm.charAt(0).toUpperCase());
+    var avaLetter = esc((nm || '?').charAt(0).toUpperCase());
+    if (user && user.photo_url) {
+      var ai = new Image(); ai.alt = ''; ai.referrerPolicy = 'no-referrer'; ai.decoding = 'async';
+      ai.addEventListener('error', function () { $('p-ava').innerHTML = avaLetter; });
+      ai.src = user.photo_url;
+      $('p-ava').innerHTML = ''; $('p-ava').appendChild(ai);
+    } else $('p-ava').innerHTML = avaLetter;
     $('p-goal').textContent = 'Цель: ' + GOALS[pr.goal][0].toLowerCase() + ' · ' + fmt(pr.weight) + ' кг · ' + fmt(pr.fat) + '% жира';
     var wkAgo = Date.now() - 7 * 864e5, inWeek = S.logs.filter(function (L) { return L.ts > wkAgo; }).length, prs = S.logs.reduce(function (a, L) { return a + (L.pr || 0); }, 0);
     $('p-stats').innerHTML = '<div class="stat"><b>' + S.logs.length + '</b><span>тренировок</span></div><div class="stat"><b>' + inWeek + '</b><span>за 7 дней</span></div><div class="stat"><b>' + prs + '</b><span>рекордов</span></div>';
