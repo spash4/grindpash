@@ -530,7 +530,7 @@
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h7"/></svg>'
   };
   /* большие карточки главной: картинка home/<key>.webp (если есть в HOME_IMG), иначе фирменный фон с иконкой */
-  var HOME_IMG = ['prog', 'kbju', 'food', 'lib', 'mp', 'sp'];
+  var HOME_IMG = ['train', 'prog', 'kbju', 'food', 'lib', 'mp', 'sp'];
   var ARR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   function hcard(id, key, ic, title, sub, n, cls) {
     var img = HOME_IMG.indexOf(key) >= 0;
@@ -828,7 +828,7 @@
     var main;
     if (pr.np) main = hcard('t-main', 'train', IC.dumb, 'Выбери программу тренировок', 'Верх / Низ, Фулбади, Сплит или программа для девушек. С этого начинается твой прогресс.', '01', 'main');
     else if (S.draft) main = hcard('t-main', 'train', IC.dumb, 'Продолжить тренировку', esc(S.draft.title), '01', 'main');
-    else { var d = dayOf(pr.wk, pr.day); main = hcard('t-main', 'train', IC.dumb, 'Следующая тренировка', esc(PROGS[progKey()].t + ' · ' + d.short + ' · ' + d.title), '01', 'main'); }
+    else { var d = dayOf(pr.wk, pr.day); main = hcard('t-main', 'train', IC.dumb, 'Следующая тренировка', esc(t1(PROGS[progKey()].t) + ' · ' + t1(d.short) + ' · ' + t1(d.title)), '01', 'main'); }
     $('hub').innerHTML = main +
       hcard('t-prog', 'prog', IC.list, 'Программы', pr.np ? 'Выбери свою' : 'Сейчас: ' + esc(PROGS[progKey()].t), '02') +
       hcard('t-kbju', 'kbju', IC.calc, 'Моё КБЖУ', T.kcal + ' ккал · Б ' + T.p + ' · Ж ' + T.f + ' · У ' + T.c, '03') +
