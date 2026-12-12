@@ -224,14 +224,26 @@
   function planVol() { var a = {}; PROG[S.prof.wk - 1].days.forEach(function (d) { d.ex.forEach(function (x) { addVol(a, swapName(x.name), parsePlan(x.sets).sets); }); }); return a; }
   function inDays() { var t = S.prof.since, ms = typeof t === 'number' ? t : Date.parse(String(t || '').slice(0, 10)); return isNaN(ms) ? 99 : Math.max(0, Math.floor((Date.now() - ms) / 864e5)); }
   var BAL_MUS = MUSO.filter(function (k) { return k !== 'lowb' && k !== 'add'; });
+  var balTab = 'day';
+  function dayVol(day) { var a = {}; day.ex.forEach(function (x) { addVol(a, swapName(x.name), parsePlan(x.sets).sets); }); return a; }
   function renderBal() {
-    var el = $('bal'); if (!S.logs.length) { el.hidden = true; return; }
-    var days = inDays(), W = weekVol(), lag = BAL_MUS.filter(function (k) { return (W.v[k] || 0) < 10; }).sort(function (a, b) { return (W.v[a] || 0) - (W.v[b] || 0); });
+    var el = $('bal'); if (S.prof.np) { el.hidden = true; return; }
+    var hasLogs = S.logs.length > 0, tab = hasLogs ? balTab : 'day';
+    var tabs = '<div class="chips bal-tabs"><button type="button" class="chip" data-b="day" aria-pressed="' + (tab === 'day') + '">Эта тренировка</button>' +
+      (hasLogs ? '<button type="button" class="chip" data-b="week" aria-pressed="' + (tab === 'week') + '">За 7 дней</button>' : '') + '</div>';
     el.hidden = false;
-    el.innerHTML = '<div class="row"><h2>Мышцы за 7 дней</h2><span class="tag">' + W.n + ' ' + plural(W.n, 'трен.', 'трен.', 'трен.') + '</span></div>' + bodyMaps(W.v, 20, true) +
-      '<p class="small muted">' + (days < 6 ? tt('Первая неделя в программе. Баланс станет точным через %s.', (7 - days) + ' ' + plural(7 - days, 'день', 'дня', 'дней')) : !W.n ? 'За последние 7 дней тренировок не было.' : lag.length ? t1('Меньше нормы:') + ' <b style="color:var(--fg)">' + lag.slice(0, 3).map(function (k) { return t1(EXDB.mus[k]); }).join(', ') + '</b>' + (lag.length > 3 ? ' ' + tt('и ещё %s', lag.length - 3) : '') : 'Все группы в норме. Так держать.') + '</p>' +
-      '<button class="btn ghost" type="button" id="bal-more">Разбор по мышцам</button>';
-    $('bal-more').addEventListener('click', balSheet);
+    if (tab === 'day') {
+      var pr = S.prof, day = S.draft ? dayOf(S.draft.wk, S.draft.day) : dayOf(pr.wk, pr.day), v = dayVol(day);
+      el.innerHTML = '<div class="row"><h2>Мышцы за тренировку</h2><span class="tag">' + esc(t1(day.short)) + '</span></div>' + tabs + bodyMaps(v, 6, true) +
+        '<p class="small muted">' + esc(t1(day.short) + ' · ' + t1(day.title)) + '</p>' + musList(v);
+    } else {
+      var days = inDays(), W = weekVol(), lag = BAL_MUS.filter(function (k) { return (W.v[k] || 0) < 10; }).sort(function (a, b) { return (W.v[a] || 0) - (W.v[b] || 0); });
+      el.innerHTML = '<div class="row"><h2>Мышцы за 7 дней</h2><span class="tag">' + W.n + ' ' + plural(W.n, 'трен.', 'трен.', 'трен.') + '</span></div>' + tabs + bodyMaps(W.v, 20, true) +
+        '<p class="small muted">' + (days < 6 ? tt('Первая неделя в программе. Баланс станет точным через %s.', (7 - days) + ' ' + plural(7 - days, 'день', 'дня', 'дней')) : !W.n ? 'За последние 7 дней тренировок не было.' : lag.length ? t1('Меньше нормы:') + ' <b style="color:var(--fg)">' + lag.slice(0, 3).map(function (k) { return t1(EXDB.mus[k]); }).join(', ') + '</b>' + (lag.length > 3 ? ' ' + tt('и ещё %s', lag.length - 3) : '') : 'Все группы в норме. Так держать.') + '</p>' +
+        '<button class="btn ghost" type="button" id="bal-more">Разбор по мышцам</button>';
+      $('bal-more').addEventListener('click', balSheet);
+    }
+    el.querySelectorAll('.bal-tabs .chip').forEach(function (b) { b.addEventListener('click', function () { balTab = b.dataset.b; renderBal(); }); });
   }
   function balSheet() {
     var W = weekVol(), P = planVol(), MX = 25, days = inDays();
