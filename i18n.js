@@ -39,9 +39,16 @@
       var seps = [' · ', ' — ', ' / ', ': ', ', '];
       for (var j = 0; j < seps.length && r == null; j++) {
         if (t.indexOf(seps[j]) < 0) continue;
-        var parts = t.split(seps[j]), hit = false;
-        parts = parts.map(function (p) { if (!CYR.test(p)) return p; var x = look(p.trim()); if (x == null) x = tr(p); if (x !== p) hit = true; return x; });
-        if (hit) r = parts.join(seps[j]);
+        var parts = t.split(seps[j]), hit = false, out = [], i = 0;
+        /* сначала самые длинные куски: «Пн · Всё тело · А» → «Пн» + «Всё тело · А» */
+        while (i < parts.length) {
+          var got = false;
+          for (var k = parts.length; k > i + 1 && !got; k--) { var jn = parts.slice(i, k).join(seps[j]); if (!CYR.test(jn)) continue; var xj = look(jn.trim()); if (xj != null) { out.push(xj); hit = true; i = k; got = true; } }
+          if (got) continue;
+          var p = parts[i]; if (!CYR.test(p)) out.push(p); else { var x = look(p.trim()); if (x == null) x = tr(p); if (x !== p) hit = true; out.push(x); }
+          i++;
+        }
+        if (hit) r = out.join(seps[j]);
       }
     }
     if (r == null) { MISS[t] = 1; return s; }
