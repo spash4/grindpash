@@ -444,9 +444,11 @@
   }
   function remSync(force) {
     if (!inTg || !S.prof || !S.prof.rem) return Promise.resolve(false);
-    var body = { s: remSched(), tz: -new Date().getTimezoneOffset(), l: I18.lang }, sig = JSON.stringify(body), old = '';
+    var wkAgo = Date.now() - 7 * 864e5, w7 = 0, p7 = 0;
+    S.logs.forEach(function (L) { if (L.ts > wkAgo) { w7++; p7 += +L.pr || 0; } });
+    var body = { s: remSched(), tz: -new Date().getTimezoneOffset(), l: I18.lang, lw: S.logs.length ? isoOf(S.logs[0].ts) : '', fd: String(S.prof.since || today()).slice(0, 10), lf: S.prof.lf || '', wt: S.prof.wt || '', sv: svOn() ? 1 : 0, w7: w7, p7: p7 }, sig = JSON.stringify(body), old = '';
     try { old = localStorage.getItem('gp-rem') || ''; } catch (e) {}
-    var o = old.split('#'); if (!force && o[1] === sig && Date.now() - (+o[0] || 0) < 5 * 864e5) return Promise.resolve(true);
+    var o = old.split('#'); if (!force && o[1] === sig && Date.now() - (+o[0] || 0) < 3 * 864e5) return Promise.resolve(true);
     body.on = true; body.init = tg.initData;
     return fetch(API + '/rem', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.ok) { try { localStorage.setItem('gp-rem', Date.now() + '#' + sig); } catch (e) {} return true; } return false;
@@ -1244,7 +1246,7 @@
     var val = JSON.stringify(L); if (val.length > 4000) { L.ex.forEach(function (x) { x.s = x.s.slice(0, 6); }); val = JSON.stringify(L); }
     Store.set('w_' + ts, val);
     S.logs.unshift(L);
-    statPing('workout');
+    statPing('workout'); setTimeout(remSync, 500);
     /* сделал текущую или более позднюю тренировку этой недели — следующей становится та, что после неё */
     if (D.wk === S.prof.wk && D.day >= S.prof.day && (D.prog || 'ul') === progKey()) advanceFrom(D.wk, D.day);
     var plans = {}; D.ex.forEach(function (x) { plans[x.n] = x.plan; });
@@ -1294,7 +1296,8 @@
     if (S.food[iso]) return Promise.resolve(S.food[iso]);
     return Store.get(['f_' + dkey(iso)]).then(function (o) { S.food[iso] = parseJ(o['f_' + dkey(iso)], []); return S.food[iso]; });
   }
-  function saveDay(iso) { var a = S.food[iso] || []; var v = JSON.stringify(a); if (v.length > 4090) { toast('На этот день слишком много записей'); return; } Store.set('f_' + dkey(iso), v); }
+  function saveDay(iso) { var a = S.food[iso] || []; var v = JSON.stringify(a); if (v.length > 4090) { toast('На этот день слишком много записей'); return; } Store.set('f_' + dkey(iso), v);
+    if (a.length && iso <= today() && (!S.prof.lf || iso > S.prof.lf)) { S.prof.lf = iso; Store.set('pr', S.prof); remSync(); } }
   function sumDay(a) { return a.reduce(function (s, e) { s.k += e[2]; s.p += e[3]; s.f += e[4]; s.c += e[5]; return s; }, { k: 0, p: 0, f: 0, c: 0 }); }
   function renderFood() {
     var iso = S.day; renderCoachFood();
@@ -1635,10 +1638,11 @@
   }
   $('p-save').addEventListener('click', function () {
     var v = readForm($('p-form')); if (!v) return;
+    if (v.weight !== S.prof.weight) S.prof.wt = today();
     S.prof.weight = v.weight; S.prof.fat = v.fat; S.prof.goal = v.goal; if (v.sex) S.prof.sex = v.sex; if (v.age) S.prof.age = v.age; if (v.h) S.prof.h = v.h;
     if (S.prof.me) { var r = recommend(S.prof); if (r.b === S.prof.me.b) { S.prof.me = r; buildMe(); setProg(progKey()); } }
     if (S.prof.sv && !(S.prof.age >= 18)) S.prof.sv = false;
-    Store.set('pr', S.prof); haptic('ok'); renderProf(); toast('КБЖУ пересчитано');
+    Store.set('pr', S.prof); haptic('ok'); renderProf(); toast('КБЖУ пересчитано'); remSync();
   });
   $('p-coach').addEventListener('click', function () {
     S.prof.coach = !coachOn(); Store.set('pr', S.prof); haptic(); $('p-coach').setAttribute('aria-pressed', String(coachOn()));
@@ -1648,7 +1652,7 @@
   $('p-sv').addEventListener('click', function () {
     haptic();
     if (!(S.prof.age >= 18)) { toast(S.prof.age ? 'Режим «Без пощады» — только с 18 лет' : 'Сначала укажи возраст в «Мои данные»'); return; }
-    S.prof.sv = !S.prof.sv; Store.set('pr', S.prof); $('p-sv').setAttribute('aria-pressed', String(svOn()));
+    S.prof.sv = !S.prof.sv; Store.set('pr', S.prof); $('p-sv').setAttribute('aria-pressed', String(svOn())); remSync();
     toast(S.prof.sv ? 'Без пощады. Ты сам попросил 😈' : 'Тренер снова вежливый');
   });
   $('p-chan').addEventListener('click', function (e) { if (inTg && tg.openTelegramLink) { e.preventDefault(); tg.openTelegramLink('https://t.me/grindpash'); } });
@@ -1746,7 +1750,7 @@
   function onbProf() { var d = ONB.d; return { sex: d.sex || 'm', age: d.age, h: d.h, weight: d.weight, fat: d.fat || 0, goal: d.goal || 'recomp' }; }
   function onbFinish() {
     var d = ONB.d, p = onbProf();
-    S.prof = { v: 3, name: (user && user.first_name) || '', sex: p.sex, age: p.age, h: p.h, weight: p.weight, fat: p.fat, goal: p.goal, exp: d.exp, food: d.food, ready: !!d.ready, prog: 'ul', np: 1, wk: 1, day: 0, cycle: 1, since: today(), fs: 1 };
+    S.prof = { v: 3, name: (user && user.first_name) || '', sex: p.sex, age: p.age, h: p.h, weight: p.weight, fat: p.fat, goal: p.goal, exp: d.exp, food: d.food, ready: !!d.ready, prog: 'ul', np: 1, wk: 1, day: 0, cycle: 1, since: today(), wt: today(), fs: 1 };
     if (!d.ready) S.prof.rem = false;
     if (d.pick === 'me') { S.prof.me = d.rec || recommend(d); buildMe(); if (PROGS.me) { S.prof.prog = 'me'; delete S.prof.np; } }
     setProg(progKey()); Store.set('pr', S.prof); haptic('ok'); show('home'); statPing('open');
@@ -1821,8 +1825,9 @@
   if (user && user.id) $('p-id').textContent = ' · ID ' + user.id;
 
   /* ---------------- версия и язык ---------------- */
-  var APP_VER = '2.4';
+  var APP_VER = '2.5';
   var NEWS = {
+    '2.5': ['Тренер стал умнее: напомнит о пропущенной тренировке, позовёт назад после паузы, по понедельникам попросит взвеситься, а в воскресенье подведёт итог недели.', 'Не больше 2 сообщений в день и никогда ночью. Включаются в профиле: «Напоминания в Telegram».'],
     '2.4': ['Новый онбординг: пара вопросов — и готов твой план.',
       'Новый тренер: сообщения приходят уведомлением, фраз стало в разы больше.',
       'Режим «Без пощады» (18+) в профиле: тренер без цензуры, с матом и жёсткими подколами.',

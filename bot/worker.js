@@ -582,8 +582,12 @@ async function adminApi(request, env) {
 
 /* ---------- напоминания тренера (KV, привязка BC; данные в metadata ключа rem:<id>) ----------
  * Приложение присылает расписание: дни недели и названия тренировок, часовой пояс.
- * Cron раз в час: в 9:00 по времени человека — «сегодня тренировка», в 20:00 — «завтра тренировка».
- * Если человек не открывал приложение 14 дней, напоминания не шлём. Если бот заблокирован — подписка удаляется.
+ * Cron раз в час. Максимум 2 сообщения в день и только в два окна по времени человека (тихие часы 22–8 не трогаем):
+ *  9:00 — сегодня тренировка / возвращение после 3, 7, 14 дней без зала (+ в понедельник: взвеситься);
+ *  20:00 — пропущенная сегодня тренировка / завтра тренировка (+ в воскресенье итог недели, + еда не записана).
+ * Приложение присылает: lw — дата последней тренировки, fd — первый день, lf — последний день с едой,
+ * wt — когда обновлял вес, sv — режим «Без пощады» (18+), w7/p7 — тренировки и рекорды за 7 дней.
+ * Если человек не открывал приложение 21 день, напоминания не шлём. Если бот заблокирован — подписка удаляется.
  */
 const REM = {
   ru: {
@@ -599,6 +603,84 @@ const REM = {
     tomorrow: ['Workout tomorrow: <b>%t</b>. Go to bed early and hit your protein.', 'Reminder: <b>%t</b> tomorrow. Recover so you show up hungry.', 'Tomorrow\'s plan: <b>%t</b>. 7–9 hours of sleep is training too.', 'Get ready, <b>%t</b> tomorrow. Eat properly today so you\'ve got energy.'],
   },
 };
+const REM2 = {
+  ru: {
+    missed: ['Сегодня по плану: <b>%t</b>. Тренировку в приложении не вижу. Ещё не поздно — а если сделал, отметь.', 'День тренировки, а записи нет. Тренировка сама себя не сделает: <b>%t</b> ждёт.', 'Пропустил <b>%t</b>? Один пропуск — случайность, два — привычка. Завтра без вариантов.'],
+    missedSv: ['Сегодня по плану была тренировка — <b>%t</b>. Ты её проебал. Завтра встаёшь и идёшь, без нытья.', 'Тренировки нет. Опять. Ты что, вообще охуел? <b>%t</b> — весь день тебя ждала.', 'Пока ты лежал, кто-то сделал <b>%t</b> за тебя. Шучу — никто. Поэтому ты так и выглядишь.'],
+    b3: ['3 дня без тренировок. Пауза затянулась — пора назад.', 'Три дня тишины. Мышцы не ждут, возвращайся.'],
+    b7: ['Неделя без зала. Начни с лёгкой тренировки — главное прийти.', '7 дней без тренировок. Форма уходит быстрее, чем приходит. Сегодня — в зал.'],
+    b14: ['Две недели без тренировок. Я всё ещё здесь. Открой приложение — начнём заново.', '14 дней. Не надо ждать понедельника — начни сегодня.'],
+    b3Sv: ['Три дня на диване. Жир уже празднует.', 'Три дня без зала. Отмазки закончились? Тогда поднимай жопу.'],
+    b7Sv: ['Неделя без зала. Ты сдулся или просто забил хуй?', 'Семь дней. Хочешь таким же дрыщом и остаться? Нет? Тогда в зал.'],
+    b14Sv: ['Две недели. Ты там жив вообще?', '14 дней без зала. Холодец сам себя не сожжёт.'],
+    plan: 'Сегодня по плану: <b>%t</b>.',
+    weigh: 'Понедельник: взвесься натощак и обнови вес в профиле — я пересчитаю КБЖУ.',
+    food: 'Еду за сегодня не вижу. Запиши до сна — без цифр не видно прогресса.',
+    foodSv: 'Сегодня ни одной записи по еде. Жрёшь вслепую — и потом удивляешься.',
+    week: 'Неделя закрыта: тренировок — <b>%n</b>.', rec: ' Рекордов — <b>%r</b> 🏆.', resp: ' Уважаю.',
+  },
+  uk: {
+    missed: ['Сьогодні за планом: <b>%t</b>. Тренування в застосунку не бачу. Ще не пізно — а якщо зробив, відміть.', 'День тренування, а запису немає. Тренування саме себе не зробить: <b>%t</b> чекає.', 'Пропустив <b>%t</b>? Один пропуск — випадковість, два — звичка. Завтра без варіантів.'],
+    missedSv: ['Сьогодні за планом було тренування — <b>%t</b>. Ти його проїбав. Завтра встаєш і йдеш, без ниття.', 'Тренування немає. Знову. Ти що, взагалі охуїв? <b>%t</b> — цілий день на тебе чекало.', 'Поки ти лежав, хтось зробив <b>%t</b> за тебе. Жартую — ніхто. Тому ти так і виглядаєш.'],
+    b3: ['3 дні без тренувань. Пауза затягнулася — час назад.', 'Три дні тиші. М’язи не чекають, повертайся.'],
+    b7: ['Тиждень без залу. Почни з легкого тренування — головне прийти.', '7 днів без тренувань. Форма йде швидше, ніж приходить. Сьогодні — в зал.'],
+    b14: ['Два тижні без тренувань. Я все ще тут. Відкрий застосунок — почнемо заново.', '14 днів. Не треба чекати понеділка — почни сьогодні.'],
+    b3Sv: ['Три дні на дивані. Жир уже святкує.', 'Три дні без залу. Відмазки закінчилися? Тоді піднімай дупу.'],
+    b7Sv: ['Тиждень без залу. Ти здувся чи просто забив хуй?', 'Сім днів. Хочеш таким самим дрищем і лишитися? Ні? Тоді в зал.'],
+    b14Sv: ['Два тижні. Ти там живий взагалі?', '14 днів без залу. Холодець сам себе не спалить.'],
+    plan: 'Сьогодні за планом: <b>%t</b>.',
+    weigh: 'Понеділок: зважся натщесерце й онови вагу в профілі — я перерахую КБЖВ.',
+    food: 'Їжі за сьогодні не бачу. Запиши до сну — без цифр не видно прогресу.',
+    foodSv: 'Сьогодні жодного запису по їжі. Жереш наосліп — а потім дивуєшся.',
+    week: 'Тиждень закрито: тренувань — <b>%n</b>.', rec: ' Рекордів — <b>%r</b> 🏆.', resp: ' Поважаю.',
+  },
+  en: {
+    missed: ['On the plan today: <b>%t</b>. I don\'t see the workout in the app. It\'s not too late — and if you did it, log it.', 'Workout day, but nothing logged. <b>%t</b> won\'t do itself.', 'Skipped <b>%t</b>? One miss is an accident, two is a habit. Tomorrow, no excuses.'],
+    missedSv: ['Today\'s workout was <b>%t</b>. You fucked it up. Tomorrow you get up and go, no whining.', 'No workout. Again. Are you fucking kidding me? <b>%t</b> waited for you all day.', 'While you were lying around, someone did <b>%t</b> for you. Kidding — nobody did. That\'s why you look the way you do.'],
+    b3: ['3 days without training. The break is dragging on — time to come back.', 'Three days of silence. Muscles don\'t wait. Come back.'],
+    b7: ['A week without the gym. Start with an easy session — just show up.', '7 days off. You lose shape faster than you gain it. Gym today.'],
+    b14: ['Two weeks without training. I\'m still here. Open the app and we start again.', '14 days. Don\'t wait for Monday — start today.'],
+    b3Sv: ['Three days on the couch. The fat is throwing a party.', 'Three days without the gym. Out of excuses? Then get your ass up.'],
+    b7Sv: ['A week without the gym. Did you deflate or just stop giving a fuck?', 'Seven days. Want to stay a twig forever? No? Then gym.'],
+    b14Sv: ['Two weeks. Are you even alive?', '14 days without the gym. That jelly won\'t burn itself.'],
+    plan: 'On the plan today: <b>%t</b>.',
+    weigh: 'Monday: weigh yourself on an empty stomach and update your weight in the profile — I\'ll recalculate your macros.',
+    food: 'No food logged today. Log it before bed — without numbers there\'s no progress to see.',
+    foodSv: 'Not a single food entry today. Eating blind — and then acting surprised.',
+    week: 'Week closed: workouts — <b>%n</b>.', rec: ' PRs — <b>%r</b> 🏆.', resp: ' Respect.',
+  },
+};
+const isoD = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+const dDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const rpick = (a, seed) => a[seed % a.length];
+
+/* какое сообщение отправить человеку сейчас (h — час по его времени); null — ничего */
+function remText(m, local, seed) {
+  const h = local.getUTCHours(), dow = local.getUTCDay(), td = local.toISOString().slice(0, 10);
+  if (h !== 9 && h !== 20) return null;
+  const sched = {};
+  String(m.s || '').split('|').forEach((x) => { const i = x.indexOf(':'); if (i > 0) sched[x.slice(0, i)] = x.slice(i + 1); });
+  const l = REM[m.l] ? m.l : 'ru', R = REM[l], X = REM2[l], sv = !!m.sv;
+  const fd = isoD(m.fd), lw = isoD(m.lw), lf = isoD(m.lf), wt = isoD(m.wt);
+  const lastAct = [lw, fd].filter(Boolean).sort().pop() || '';
+  const off = lastAct ? dDiff(lastAct, td) : 0;
+  const tdT = sched[dow] ? esc(sched[dow]) : '', tmT = sched[(dow + 1) % 7] ? esc(sched[(dow + 1) % 7]) : '';
+  let main = '', pre = '', extra = '';
+  if (h === 9) {
+    if (off === 3 || off === 7 || off === 14) {
+      main = rpick(X['b' + off + (sv ? 'Sv' : '')], seed) + (tdT ? '\n\n' + X.plan.replace('%t', tdT) : '');
+    } else if (tdT) main = '🔔 ' + rpick(R.today, seed).replace(/^🔔 /, '').replace('%t', tdT);
+    if (dow === 1 && (!wt || dDiff(wt, td) >= 6) && (!fd || dDiff(fd, td) >= 6)) extra = '⚖️ ' + X.weigh;
+  } else {
+    if (tdT && lw !== td && fd && fd < td) main = rpick(X[sv ? 'missedSv' : 'missed'], seed).replace('%t', tdT);
+    else if (tmT) main = rpick(R.tomorrow, seed).replace('%t', tmT);
+    if (dow === 0 && Date.now() - (m.u || 0) < 3 * 864e5 && (m.w7 || 0) >= 2) pre = X.week.replace('%n', m.w7) + ((m.p7 || 0) > 0 ? X.rec.replace('%r', m.p7) : '') + X.resp;
+    /* еда: только тем, кто её записывает (была запись за последнюю неделю), и не поверх «пропустил тренировку» */
+    if (lf && lf < td && dDiff(lf, td) <= 7 && (!main || lw === td || !tdT)) extra = '🍽 ' + (sv ? X.foodSv : X.food);
+  }
+  const text = [pre, main, extra].filter(Boolean).join('\n\n');
+  return text || null;
+}
 function remKb(l) { return { inline_keyboard: [[{ text: (BTN[l] || BTN.ru).open, web_app: { url: APP_URL } }]] }; }
 
 function cleanSched(a) {
@@ -628,7 +710,10 @@ async function remApi(request, env) {
   const s = cleanSched(b.s);
   if (s === null) return json({ error: 'data' }, 400);
   const l = ['ru', 'uk', 'en'].includes(b.l) ? b.l : 'ru';
-  await env.BC.put(key, '', { metadata: { tz, s, u: Date.now(), l } });
+  const n = (v) => Math.max(0, Math.min(99, Math.round(Number(v) || 0)));
+  const meta = { tz, s, u: Date.now(), l, lw: isoD(b.lw), fd: isoD(b.fd), lf: isoD(b.lf), wt: isoD(b.wt), sv: b.sv ? 1 : 0, w7: n(b.w7), p7: n(b.p7) };
+  if (JSON.stringify(meta).length > 1000) return json({ error: 'size' }, 413);
+  await env.BC.put(key, '', { metadata: meta });
   return json({ ok: true, on: true });
 }
 
@@ -640,15 +725,10 @@ async function remindAll(env) {
     const r = await env.BC.list({ prefix: 'rem:', cursor, limit: 1000 });
     for (const k of r.keys) {
       const m = k.metadata || {};
-      if (!m.s || now - (m.u || 0) > 14 * 864e5) continue;
-      const local = new Date(now + (m.tz || 0) * 60000), h = local.getUTCHours(), dow = local.getUTCDay();
-      const sched = {};
-      String(m.s).split('|').forEach((x) => { const i = x.indexOf(':'); if (i > 0) sched[x.slice(0, i)] = x.slice(i + 1); });
-      let text = null;
+      if (now - (m.u || 0) > 21 * 864e5) continue;
+      const local = new Date(now + (m.tz || 0) * 60000);
       const seed = local.getUTCDate() + Number(k.name.slice(4)) % 7;
-      const R = REM[m.l] || REM.ru;
-      if (h === 9 && sched[dow]) text = R.today[seed % R.today.length].replace('%t', esc(sched[dow]));
-      else if (h === 20 && sched[(dow + 1) % 7]) text = R.tomorrow[seed % R.tomorrow.length].replace('%t', esc(sched[(dow + 1) % 7]));
+      const text = remText(m, local, seed);
       if (!text) continue;
       const res = await tg(env, 'sendMessage', { chat_id: Number(k.name.slice(4)), text, parse_mode: 'HTML', reply_markup: remKb(m.l) });
       if (!res.ok && (res.error_code === 403 || res.error_code === 400)) await env.BC.delete(k.name);
