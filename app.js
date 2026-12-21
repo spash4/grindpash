@@ -929,6 +929,31 @@
     }); });
   }
 
+  /* ворота фермы: до закрытия — обратный отсчёт; кто зашёл до него — основатель */
+  var GATE_AT = Date.UTC(2026, 11, 23, 22, 0, 0); /* 24.12.2026 00:00 по Киеву */
+  var gateT = null;
+  function renderGate() {
+    var el = $('gate'); if (!el) return;
+    var left = GATE_AT - Date.now();
+    if (left <= 0) { el.hidden = true; if (gateT) { clearInterval(gateT); gateT = null; } return; }
+    if (!el.dataset.on) {
+      el.dataset.on = '1'; el.className = 'gate';
+      el.innerHTML = '<div class="g-t">' + t1('🔒 Ферма закрывается через') + '</div><div class="g-c" id="gate-c"></div><div class="g-s">' + t1('Успей стать 🐂 Основателем: кто внутри до закрытия — получает всё навсегда бесплатно.') + '</div>';
+      el.onclick = function () {
+        openSheet('Ферма GrindPash', '🐂 Основатель фермы', '<p class="muted">' + t1('Скоро приложение станет платным. Все, кто открыл ферму через бота в Telegram до закрытия ворот, получают статус Основателя: полный доступ ко всему, навсегда и бесплатно.') + '</p><p class="muted">' + t1('Ты уже внутри — ничего делать не нужно. Позови друзей, пока ворота открыты.') + '</p><button class="btn" id="gate-share">' + t1('Позвать друга 🐂') + '</button>', function (b) {
+          b.querySelector('#gate-share').onclick = function () {
+            var u = 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/GrindPashBot/ferma') + '&text=' + encodeURIComponent(t1('Заходи на ферму GrindPash, пока бесплатно — потом ворота закроются 🐂'));
+            if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank');
+          };
+        });
+      };
+    }
+    el.hidden = false;
+    var s = Math.floor(left / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    $('gate-c').textContent = p2(h) + ':' + p2(m) + ':' + p2(x);
+    if (!gateT) gateT = setInterval(renderGate, 1000);
+  }
   function renderHome() {
     var pr = S.prof, T = targets(), nm = (user && user.first_name) || pr.name;
     $('h-title').textContent = nm ? tt('Привет, %s', nm) : t1('Главная');
@@ -936,7 +961,7 @@
     if (pr.np) main = hcard('t-main', 'train', IC.dumb, 'Выбери программу тренировок', 'Верх / Низ, Фулбади, Сплит или программа для девушек. С этого начинается твой прогресс.', '01', 'main');
     else if (S.draft) main = hcard('t-main', 'train', IC.dumb, 'Продолжить тренировку', esc(S.draft.title), '01', 'main');
     else { var d = dayOf(pr.wk, pr.day); main = hcard('t-main', 'train', IC.dumb, 'Следующая тренировка', esc(t1(PROGS[progKey()].t) + ' · ' + t1(d.short) + ' · ' + t1(d.title)), '01', 'main'); }
-    renderFsteps();
+    renderGate(); renderFsteps();
     $('hub').innerHTML = main +
       hcard('t-prog', 'prog', IC.list, 'Программы', pr.np ? 'Выбери свою' : 'Сейчас: ' + esc(PROGS[progKey()].t), '02') +
       hcard('t-kbju', 'kbju', IC.calc, 'Моё КБЖУ', T.kcal + ' ккал · Б ' + T.p + ' · Ж ' + T.f + ' · У ' + T.c, '03') +

@@ -129,6 +129,10 @@ body.in-session nav.tabs { display: none; }
 .hint-bg.in { opacity: 1; }
 .hint-card { width: 100%; max-width: 520px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px; transform: translateY(16px); transition: transform .25s cubic-bezier(.2,.75,.2,1); }
 .hint-bg.in .hint-card { transform: none; }
+.gate { margin: 0 0 12px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(135deg, #1b1712, #0d0d0f); border: 1px solid rgba(214,175,92,.45); box-shadow: 0 0 24px rgba(214,175,92,.12); cursor: pointer; }
+.gate .g-t { font-size: 13px; color: #d6af5c; letter-spacing: .04em; text-transform: uppercase; font-weight: 700; }
+.gate .g-c { font-family: 'Unbounded', system-ui, sans-serif; font-size: 30px; font-weight: 800; color: #fff; margin: 4px 0 2px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.gate .g-s { font-size: 13px; color: rgba(255,255,255,.75); line-height: 1.35; }
 .fsteps { gap: 10px; }
 .fsteps .row { align-items: center; gap: 8px; }
 .fsteps .row h2 { flex: 1; }
@@ -532,6 +536,7 @@ body.in-session nav.tabs { display: none; }
   <!-- HOME -->
   <section class="view" id="v-home" hidden>
     <div class="stack" style="gap:4px"><span class="label">Ферма GrindPash</span><h1 id="h-title">Главная</h1></div>
+    <div id="gate" hidden></div>
     <div id="coach-hub"></div>
     <div id="fsteps" hidden></div>
     <div class="hub big" id="hub"></div>
@@ -659,7 +664,7 @@ body.in-session nav.tabs { display: none; }
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=e2af5136" data-v="24fee5e9"></script>
-<script src="app.js?v=25c81da227"></script>
+<script src="i18n.js?v=e2af5136" data-v="6e2f4ea1"></script>
+<script src="app.js?v=86fbe4ef3d"></script>
 </body>
 </html>
