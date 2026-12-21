@@ -450,7 +450,7 @@
     if (!inTg || !S.prof || !S.prof.rem) return Promise.resolve(false);
     var wkAgo = Date.now() - 7 * 864e5, w7 = 0, p7 = 0;
     S.logs.forEach(function (L) { if (L.ts > wkAgo) { w7++; p7 += +L.pr || 0; } });
-    var body = { s: remSched(), tz: -new Date().getTimezoneOffset(), l: I18.lang, lw: S.logs.length ? isoOf(S.logs[0].ts) : '', fd: String(S.prof.since || today()).slice(0, 10), lf: S.prof.lf || '', wt: S.prof.wt || '', sv: svOn() ? 1 : 0, w7: w7, p7: p7 }, sig = JSON.stringify(body), old = '';
+    var body = { s: remSched(), tz: -new Date().getTimezoneOffset(), l: I18.lang, lw: S.logs.length ? isoOf(S.logs[0].ts) : '', fd: String(S.prof.since || today()).slice(0, 10), lf: S.prof.lf || '', wt: S.prof.wt || '', sv: svOn() ? 1 : 0, w7: w7, p7: p7, te: accState() === 'trial' ? ACC.te : 0 }, sig = JSON.stringify(body), old = '';
     try { old = localStorage.getItem('gp-rem') || ''; } catch (e) {}
     var o = old.split('#'); if (!force && o[1] === sig && Date.now() - (+o[0] || 0) < 3 * 864e5) return Promise.resolve(true);
     body.on = true; body.init = tg.initData;
@@ -929,13 +929,104 @@
     }); });
   }
 
+
+  /* ---------- доступ: 🐂 основатель / ⭐ PRO / пробная неделя / закрыто ---------- */
+  var TRIB_SUB = 'https://t.me/tribute/app?startapp=s1h7s', TRIB_DON = 'https://t.me/tribute/app?startapp=dX8E';
+  var ACC = null;
+  try { ACC = JSON.parse(localStorage.getItem('gp-acc') || 'null'); } catch (e) {}
+  function accState() {
+    var now = Date.now();
+    if (now < GATE_AT) return 'open';
+    if (!inTg) return ACC && (ACC.st === 'founder' || ACC.st === 'pro') ? ACC.st : 'notg';
+    if (!ACC) return 'wait';
+    if (ACC.st === 'founder') return 'founder';
+    if (ACC.until && ACC.until > now) return 'pro';
+    if (ACC.te && ACC.te > now) return 'trial';
+    return 'expired';
+  }
+  function accFull() { var s = accState(); return s !== 'expired' && s !== 'notg'; }
+  var accBusy = false;
+  function accSync(cb) {
+    if (!inTg || !tg.initData || accBusy) { if (cb) cb(); return; }
+    accBusy = true;
+    fetch(API + '/me', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData }) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j && j.st) { ACC = { st: j.st, until: j.until || 0, te: j.te || 0, kind: j.kind || '', t: Date.now() }; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
+      })
+      .catch(function () {})
+      .then(function () { accBusy = false; applyAccess(); if (cb) cb(); });
+  }
+  function openLink(u) { if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank'); }
+  function daysLeft(ms) { return Math.max(0, Math.ceil((ms - Date.now()) / 864e5)); }
+  function proHTML(mode) {
+    var top = mode === 'expired' ? '<p class="muted">' + t1('Пробная неделя закончилась. Твои тренировки, веса и прогресс сохранены — оформи PRO и продолжай пахать.') + '</p>'
+      : mode === 'notg' ? '<p class="muted">' + t1('Открой ферму через бота в Telegram — так она узнает тебя и откроет доступ.') + '</p>'
+      : mode === 'trial' ? '<p class="muted">' + tt('Пробная неделя: осталось %s дн. Оформи PRO заранее — прогресс не прервётся.', daysLeft(ACC.te)) + '</p>'
+      : '<p class="muted">' + t1('Все программы, план «Под тебя», техника упражнений, питание и тренер с напоминаниями — без ограничений.') + '</p>';
+    if (mode === 'notg') return '<div class="pw-in"><img class="pw-img" src="home/pro.webp" alt="">' + '<h2 class="pw-h">' + t1('Ферма PRO') + '</h2>' + top +
+      '<button class="btn" type="button" data-pw="bot">' + t1('Открыть в Telegram 🐂') + '</button></div>';
+    return '<div class="pw-in"><img class="pw-img" src="home/pro.webp" alt=""><h2 class="pw-h">' + t1('Ферма PRO') + '</h2>' + top +
+      '<div class="pw-plans">' +
+      '<div class="pw-plan"><b>' + t1('Месяц') + '</b><span class="pw-pr">$4.99</span><span class="muted small">' + t1('в месяц') + '</span></div>' +
+      '<div class="pw-plan hot"><i>' + t1('−33%') + '</i><b>' + t1('Год') + '</b><span class="pw-pr">$39.99</span><span class="muted small">' + t1('≈ $3.33 в месяц') + '</span></div>' +
+      '<div class="pw-plan"><b>' + t1('Навсегда') + '</b><span class="pw-pr">$99.99</span><span class="muted small">' + t1('один раз') + '</span></div>' +
+      '</div><button class="btn" type="button" data-pw="buy">' + t1('Стать быком ⭐') + '</button>' +
+      '<p class="muted small center">' + t1('Оплата картой или криптой через Tribute. После оплаты вернись сюда — доступ откроется сам.') + '</p>' +
+      '<button class="btn ghost" type="button" data-pw="chk">' + t1('Я оплатил — проверить') + '</button>' +
+      '<button class="btn ghost" type="button" data-pw="don">' + t1('Покормить быка 🌾') + '</button></div>';
+  }
+  function bindPro(root) {
+    root.querySelectorAll('[data-pw]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-pw');
+        if (k === 'buy') { haptic('ok'); openLink(TRIB_SUB); }
+        else if (k === 'don') openLink(TRIB_DON);
+        else if (k === 'bot') window.location.href = 'https://t.me/GrindPashBot/ferma';
+        else if (k === 'chk') { b.disabled = true; accSync(function () { b.disabled = false; var s = accState(); if (s === 'pro' || s === 'founder') { toast(t1('⭐ PRO открыт. Добро пожаловать!')); closeSheet(true); } else toast(t1('Оплата пока не пришла. Подожди минуту и проверь ещё раз.')); }); }
+      };
+    });
+  }
+  function proSheet() { openSheet('Ферма GrindPash', '⭐ Ферма PRO', proHTML(accState() === 'trial' ? 'trial' : 'info'), bindPro); }
+  function applyAccess() {
+    var s = accState(), pw = $('pw');
+    if (pw) {
+      var lock = s === 'expired' || s === 'notg';
+      if (lock) {
+        if (pw.dataset.mode !== s) { pw.innerHTML = proHTML(s); bindPro(pw); pw.dataset.mode = s; }
+        pw.hidden = false; document.body.classList.add('locked');
+      } else if (!pw.hidden) { pw.hidden = true; pw.dataset.mode = ''; document.body.classList.remove('locked'); }
+    }
+    renderGate();
+    if (cur === 'prof') renderAcc();
+  }
+  function renderAcc() {
+    var el = $('p-acc'); if (!el) return;
+    var s = accState(), h;
+    if (s === 'founder') h = '<div class="acc-b gold">🐂</div><div class="stack" style="gap:2px"><b>' + t1('Основатель фермы') + '</b><span class="muted small">' + t1('Всё открыто навсегда и бесплатно — спасибо, что был с фермой с самого начала.') + '</span></div>';
+    else if (s === 'pro') h = '<div class="acc-b gold">⭐</div><div class="stack" style="gap:2px"><b>' + t1('Ферма PRO') + '</b><span class="muted small">' + (ACC.until > 4e12 ? t1('Навсегда') : tt('Активна до %s', new Date(ACC.until).toLocaleDateString(LOC))) + '</span></div>';
+    else if (s === 'trial') h = '<div class="acc-b">⏳</div><div class="stack" style="gap:2px"><b>' + t1('Пробная неделя') + '</b><span class="muted small">' + tt('Осталось %s дн. — потом нужен PRO', daysLeft(ACC.te)) + '</span></div><button class="btn sm" type="button" id="acc-pro">PRO</button>';
+    else if (s === 'open') h = '<div class="acc-b gold">🐂</div><div class="stack" style="gap:2px"><b>' + t1('Ты внутри до закрытия ворот') + '</b><span class="muted small">' + t1('Значит, станешь Основателем: всё навсегда бесплатно.') + '</span></div>';
+    else h = '<div class="acc-b">🔒</div><div class="stack" style="gap:2px"><b>' + t1('Доступ закрыт') + '</b></div><button class="btn sm" type="button" id="acc-pro">PRO</button>';
+    el.innerHTML = '<div class="row acc-row">' + h + '</div><button class="btn ghost" type="button" id="acc-don">' + t1('Покормить быка 🌾') + '</button>';
+    var b = $('acc-pro'); if (b) b.onclick = proSheet;
+    $('acc-don').onclick = function () { openLink(TRIB_DON); };
+  }
   /* ворота фермы: до закрытия — обратный отсчёт; кто зашёл до него — основатель */
   var GATE_AT = Date.UTC(2026, 11, 23, 22, 0, 0); /* 24.12.2026 00:00 по Киеву */
   var gateT = null;
   function renderGate() {
     var el = $('gate'); if (!el) return;
     var left = GATE_AT - Date.now();
-    if (left <= 0) { el.hidden = true; if (gateT) { clearInterval(gateT); gateT = null; } return; }
+    if (left <= 0) {
+      if (gateT) { clearInterval(gateT); gateT = null; if (el.dataset.on) { el.dataset.on = ''; accSync(); return; } }
+      if (accState() === 'trial') {
+        el.className = 'gate trial'; el.dataset.on = '';
+        el.innerHTML = '<div class="g-t">' + t1('⏳ Пробная неделя') + '</div><div class="g-c">' + tt('%s дн.', daysLeft(ACC.te)) + '</div><div class="g-s">' + t1('Потом ферма закроется. Оформи PRO — и прогресс не прервётся.') + '</div>';
+        el.onclick = proSheet; el.hidden = false;
+      } else el.hidden = true;
+      return;
+    }
     if (!el.dataset.on) {
       el.dataset.on = '1'; el.className = 'gate';
       el.innerHTML = '<div class="g-t">' + t1('🔒 Ферма закрывается через') + '</div><div class="g-c" id="gate-c"></div><div class="g-s">' + t1('Успей стать 🐂 Основателем: кто внутри до закрытия — получает всё навсегда бесплатно.') + '</div>';
@@ -1644,6 +1735,7 @@
 
   /* ---------------- PROFILE ---------------- */
   function renderProf() {
+    renderAcc();
     var pr = S.prof, T = targets();
     var nm = (user && (user.first_name || user.username)) || pr.name || 'Атлет';
     $('p-name').textContent = nm;
@@ -1782,7 +1874,7 @@
     S.prof = { v: 3, name: (user && user.first_name) || '', sex: p.sex, age: p.age, h: p.h, weight: p.weight, fat: p.fat, goal: p.goal, exp: d.exp, food: d.food, ready: !!d.ready, prog: 'ul', np: 1, wk: 1, day: 0, cycle: 1, since: today(), wt: today(), fs: 1 };
     if (!d.ready) S.prof.rem = false;
     if (d.pick === 'me') { S.prof.me = d.rec || recommend(d); buildMe(); if (PROGS.me) { S.prof.prog = 'me'; delete S.prof.np; } }
-    setProg(progKey()); Store.set('pr', S.prof); haptic('ok'); show('home'); statPing('open');
+    setProg(progKey()); Store.set('pr', S.prof); haptic('ok'); show('home'); statPing('open'); accSync();
     if (d.pick === 'own') setTimeout(progPicker, 300);
     if (d.ready && inTg) setTimeout(function () { remSet(true); }, 700);
   }
@@ -1908,6 +2000,8 @@
       S.fdays = keys.filter(function (k) { return /^f_\d{8}$/.test(k); }).map(function (k) { return k.slice(2, 6) + '-' + k.slice(6, 8) + '-' + k.slice(8, 10); }).sort();
       if (!S.prof) { try { localStorage.setItem('gp-ver', APP_VER); } catch (e) {} onbStart(); }
       else { show(S.draft ? 'train' : 'home'); newsOnce(); coachPopOnce(); remSync(); statPing('open'); }
+      applyAccess(); accSync();
+      document.addEventListener('visibilitychange', function () { if (!document.hidden && accState() !== 'founder') accSync(); });
     });
   });
 })();

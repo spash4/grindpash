@@ -133,6 +133,23 @@ body.in-session nav.tabs { display: none; }
 .gate .g-t { font-size: 13px; color: #d6af5c; letter-spacing: .04em; text-transform: uppercase; font-weight: 700; }
 .gate .g-c { font-family: 'Unbounded', system-ui, sans-serif; font-size: 30px; font-weight: 800; color: #fff; margin: 4px 0 2px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .gate .g-s { font-size: 13px; color: rgba(255,255,255,.75); line-height: 1.35; }
+.pw { position: fixed; inset: 0; z-index: 60; background: radial-gradient(120% 80% at 50% 0%, #1d1810 0%, #0b0b0c 55%); overflow-y: auto; padding: calc(var(--tg-safe-area-inset-top, 0px) + 24px) 20px 32px; }
+.pw-in { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; align-items: stretch; text-align: center; }
+.pw-img { width: 160px; height: 160px; border-radius: 50%; margin: 0 auto; box-shadow: 0 0 40px rgba(214,175,92,.35); border: 1px solid rgba(214,175,92,.5); }
+.pw-h { font-family: 'Unbounded', system-ui, sans-serif; font-size: 28px; font-weight: 800; color: #f3d48a; margin: 0; }
+.pw-plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.pw-plan { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 6px 12px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.03); }
+.pw-plan.hot { border-color: rgba(214,175,92,.7); background: rgba(214,175,92,.08); }
+.pw-plan i { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 11px; font-weight: 700; background: #d6af5c; color: #111; padding: 2px 8px; border-radius: 999px; }
+.pw-pr { font-size: 20px; font-weight: 800; color: #fff; }
+.center { text-align: center; }
+body.locked { overflow: hidden; }
+body.locked .cpop { display: none; }
+#p-acc .acc-row { align-items: center; gap: 12px; }
+#p-acc .acc-row .stack { flex: 1; }
+.acc-b { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: rgba(255,255,255,.06); flex: none; }
+.acc-b.gold { background: rgba(214,175,92,.15); box-shadow: 0 0 0 1px rgba(214,175,92,.5); }
+.gate.trial .g-c { font-size: 26px; }
 .fsteps { gap: 10px; }
 .fsteps .row { align-items: center; gap: 8px; }
 .fsteps .row h2 { flex: 1; }
@@ -630,6 +647,7 @@ body.in-session nav.tabs { display: none; }
   <!-- PROFILE -->
   <section class="view" id="v-prof" hidden>
     <div class="prof"><div class="ava" id="p-ava"></div><div class="stack" style="gap:2px"><h2 id="p-name"></h2><span class="muted small" id="p-goal"></span></div></div>
+    <div class="card stack acc" id="p-acc" style="gap:10px"></div>
     <div class="stats" id="p-stats"></div>
     <div class="card" id="p-targets"></div>
     <div class="card switch"><div class="stack" style="gap:2px"><b>Тренер</b><span class="muted small">Подсказки по весам, разбор после тренировки, контроль пропусков</span></div><button type="button" id="p-coach" aria-label="Тренер" aria-pressed="true"></button></div>
@@ -656,6 +674,7 @@ body.in-session nav.tabs { display: none; }
 <div class="sess-foot" id="s-foot" hidden><div class="in"><button class="btn" id="s-finish" type="button">Завершить тренировку</button></div></div>
 <div class="timer" id="timer" hidden><span class="tl">Отдых</span><b id="t-val">2:00</b><div class="tchips" id="t-chips" role="group" aria-label="Длительность отдыха"><button type="button" data-m="2">2м</button><button type="button" data-m="3">3м</button><button type="button" data-m="4">4м</button></div><button type="button" id="t-stop" aria-label="Остановить таймер"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="cpop" id="cpop" role="status" hidden></div>
+<div id="pw" class="pw" hidden role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <div class="sheet-bg" id="sheet-bg" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
@@ -664,7 +683,7 @@ body.in-session nav.tabs { display: none; }
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=e2af5136" data-v="6e2f4ea1"></script>
-<script src="app.js?v=86fbe4ef3d"></script>
+<script src="i18n.js?v=e2af5136" data-v="b6d093d4"></script>
+<script src="app.js?v=6936d0c5bb"></script>
 </body>
 </html>

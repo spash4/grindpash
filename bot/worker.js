@@ -480,11 +480,22 @@ const STATS_SQL = [
   'CREATE TABLE IF NOT EXISTS users (uid TEXT PRIMARY KEY, first_day TEXT, last_day TEXT, country TEXT, lang TEXT, platform TEXT, open_days INTEGER DEFAULT 1, workouts INTEGER DEFAULT 0, last_workout_day TEXT)',
   'CREATE TABLE IF NOT EXISTS act (day TEXT, uid TEXT, opens INTEGER DEFAULT 0, workouts INTEGER DEFAULT 0, PRIMARY KEY (day, uid))',
   'CREATE INDEX IF NOT EXISTS act_day ON act(day)',
+  /* доступ: seen — когда сервер впервые увидел человека (серверное время, подделать нельзя) */
+  'CREATE TABLE IF NOT EXISTS acc (uid TEXT PRIMARY KEY, seen INTEGER)',
+  /* оплаты Tribute: until — до какого момента открыт PRO (мс) */
+  'CREATE TABLE IF NOT EXISTS subs (uid TEXT PRIMARY KEY, until INTEGER, kind TEXT, upd INTEGER)',
+  'CREATE TABLE IF NOT EXISTS pay_log (ts INTEGER, name TEXT, uid TEXT, period TEXT, amount INTEGER, currency TEXT)',
 ];
 let statsReady = false;
+/* ворота фермы: кто появился до этого момента — 🐂 основатель (всё навсегда). После — 7 дней пробного периода, потом PRO. */
+const GATE_AT = Date.UTC(2026, 11, 23, 22, 0, 0); /* 24.12.2026 00:00 по Киеву */
+const TRIAL_MS = 7 * 864e5;
+const LIFETIME = 4102444800000; /* 2100 год — «навсегда» */
 async function statsInit(env) {
   if (statsReady) return;
   await env.DB.batch(STATS_SQL.map((q) => env.DB.prepare(q)));
+  /* до закрытия ворот все, кто уже есть в статистике, — основатели */
+  if (Date.now() < GATE_AT) await env.DB.prepare('INSERT OR IGNORE INTO acc (uid, seen) SELECT uid, 0 FROM users').run();
   statsReady = true;
 }
 function kyivDay(ms) {
@@ -527,6 +538,7 @@ async function pingApi(request, env) {
     ).bind(uid, fd, day, country, lang, platform, total, workout ? day : null, workout),
     env.DB.prepare('INSERT INTO act (day, uid, opens, workouts) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(day, uid) DO UPDATE SET opens = act.opens + ?3, workouts = act.workouts + ?4')
       .bind(day, uid, workout ? 0 : 1, workout),
+    env.DB.prepare('INSERT OR IGNORE INTO acc (uid, seen) VALUES (?1, ?2)').bind(uid, Date.now()),
   ]);
   if (b.hist && typeof b.hist === 'object') await statsHist(env, uid, day, b.hist);
   return json({ ok: true, admin });
@@ -547,6 +559,87 @@ async function statsHist(env, uid, today, h) {
     .bind(uid, first || null, list.length + 1, lastW));
   await env.DB.batch(st);
 }
+/* ---------- доступ к ферме ----------
+ * /me — приложение спрашивает статус: founder (основатель) / pro (оплачено) / trial (пробная неделя) / expired / open (ворота ещё открыты).
+ * /tribute — уведомления Tribute об оплатах. Подпись: заголовок trbt-signature = HMAC-SHA256(тело, TRIBUTE_KEY).
+ */
+async function accessOf(env, uid, admin) {
+  const now = Date.now();
+  await env.DB.prepare('INSERT OR IGNORE INTO acc (uid, seen) VALUES (?1, ?2)').bind(uid, now).run();
+  const a = await env.DB.prepare('SELECT seen FROM acc WHERE uid = ?').bind(uid).first();
+  const sub = await env.DB.prepare('SELECT until, kind FROM subs WHERE uid = ?').bind(uid).first();
+  const seen = a ? a.seen : now;
+  const founder = admin || seen < GATE_AT;
+  const until = sub && sub.until > now ? sub.until : 0;
+  const te = Math.max(seen, GATE_AT) + TRIAL_MS;
+  let st;
+  if (founder) st = 'founder';
+  else if (until) st = 'pro';
+  else if (now < GATE_AT) st = 'open';
+  else if (now < te) st = 'trial';
+  else st = 'expired';
+  return { st, until: until || null, kind: until ? sub.kind : null, te: founder ? null : te, gate: GATE_AT, now };
+}
+async function meApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  const raw = await request.text();
+  if (raw.length > 6000) return json({ error: 'size' }, 413);
+  let b; try { b = JSON.parse(raw); } catch (e) { return json({ error: 'json' }, 400); }
+  const user = await checkInit(b.init, env.BOT_TOKEN);
+  if (!user) return json({ error: 'auth' }, 401);
+  if (!env.DB) return json({ st: 'founder', gate: GATE_AT, now: Date.now() }); /* без базы никого не блокируем */
+  await statsInit(env);
+  const uid = await uidOf(user.id, env.BOT_TOKEN);
+  return json(await accessOf(env, uid, isAdmin(env, user.id)));
+}
+const PERIOD_MS = { weekly: 7, monthly: 31, quarterly: 92, '3months': 92, half_year: 183, halfyear: 183, '6months': 183, yearly: 366, annual: 366, annually: 366, year: 366 };
+async function tributeApi(request, env) {
+  if (request.method !== 'POST') return new Response('ok', { status: 200, headers: TEXT });
+  const raw = await request.text();
+  if (raw.length > 20000) return new Response('size', { status: 413 });
+  if (!env.TRIBUTE_KEY) return new Response('no key', { status: 503 });
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey('raw', enc.encode(env.TRIBUTE_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', k, enc.encode(raw));
+  const got = String(request.headers.get('trbt-signature') || '').trim();
+  const b64 = btoa(String.fromCharCode(...new Uint8Array(sig)));
+  if (!got || (got.toLowerCase() !== hex(sig) && got !== b64)) return new Response('bad signature', { status: 401 });
+  let e; try { e = JSON.parse(raw); } catch (x) { return new Response('json', { status: 400 }); }
+  const name = String(e.name || e.event || '').toLowerCase().replace(/[^a-z]/g, '');
+  const p = e.payload || {};
+  const tid = Number(p.telegram_user_id);
+  if (!env.DB) return new Response('ok', { status: 200 });
+  await statsInit(env);
+  const uid = Number.isFinite(tid) && tid > 0 ? await uidOf(tid, env.BOT_TOKEN) : '';
+  const period = String(p.period || '').toLowerCase();
+  const amount = Math.round(Number(p.amount || p.price) || 0), cur = String(p.currency || '').slice(0, 5);
+  await env.DB.prepare('INSERT INTO pay_log (ts, name, uid, period, amount, currency) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(Date.now(), name.slice(0, 40), uid, period.slice(0, 20), amount, cur).run();
+  const exp = Date.parse(p.expires_at || '');
+  const recurring = PERIOD_MS[period.replace(/[^a-z0-9_]/g, '')];
+  let until = 0, kind = period || 'sub';
+  if (name === 'newsubscription' || name === 'renewedsubscription') {
+    if (!recurring && !Number.isFinite(exp)) { until = LIFETIME; kind = 'lifetime'; }
+    else if (!recurring && /one|once|life|forever/.test(period)) { until = LIFETIME; kind = 'lifetime'; }
+    else until = (Number.isFinite(exp) ? exp : Date.now() + recurring * 864e5) + 864e5; /* +сутки запаса на продление */
+  } else if (name === 'cancelledsubscription') {
+    until = Number.isFinite(exp) ? exp : Date.now();
+  }
+  if (uid && until) {
+    if (name === 'cancelledsubscription') await env.DB.prepare('UPDATE subs SET until = MIN(until, ?2), upd = ?3 WHERE uid = ?1 AND kind <> \'lifetime\'').bind(uid, until, Date.now()).run();
+    else await env.DB.prepare('INSERT INTO subs (uid, until, kind, upd) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(uid) DO UPDATE SET until = MAX(subs.until, excluded.until), kind = CASE WHEN subs.kind = \'lifetime\' THEN subs.kind ELSE excluded.kind END, upd = excluded.upd')
+      .bind(uid, until, kind, Date.now()).run();
+  }
+  /* спасибо человеку и уведомление владельцу */
+  const money = amount ? ' — ' + (amount / 100).toFixed(2) + ' ' + cur.toUpperCase() : '';
+  const thanks = name === 'newsubscription' ? '⭐ Добро пожаловать в Ферма PRO! Всё открыто — заходи и паши 🐂'
+    : name.includes('donation') && name !== 'cancelleddonation' ? '🌾 Спасибо, что покормил быка! Ферма живёт благодаря тебе 🐂' : '';
+  if (thanks && tid) await tg(env, 'sendMessage', { chat_id: tid, text: thanks, reply_markup: { inline_keyboard: [[{ text: '🐂 Открыть ферму', web_app: { url: 'https://spash4.github.io/grindpash/' } }]] } }).catch(() => {});
+  const label = { newsubscription: '💰 Новая подписка', renewedsubscription: '🔁 Продление', cancelledsubscription: '❌ Отмена подписки', newdonation: '🌾 Донат', recurrentdonation: '🌾 Регулярный донат' }[name];
+  if (label) for (const a of String(env.ADMIN_IDS || '').split(',').map((x) => x.trim()).filter(Boolean)) await tg(env, 'sendMessage', { chat_id: Number(a), text: label + (period ? ' (' + period + ')' : '') + money }).catch(() => {});
+  return new Response('ok', { status: 200 });
+}
+
 async function adminApi(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
@@ -618,6 +711,9 @@ const REM2 = {
     food: 'Еду за сегодня не вижу. Запиши до сна — без цифр не видно прогресса.',
     foodSv: 'Сегодня ни одной записи по еде. Жрёшь вслепую — и потом удивляешься.',
     week: 'Неделя закрыта: тренировок — <b>%n</b>.', rec: ' Рекордов — <b>%r</b> 🏆.', resp: ' Уважаю.',
+    tr2: '⏳ Пробная неделя на ферме заканчивается через 2 дня. Чтобы не потерять программу и прогресс — оформи <b>Ферма PRO</b> в приложении.',
+    tr1: '⏳ Сегодня последний день пробной недели. Завтра ворота закроются — оформи <b>Ферма PRO</b>, чтобы продолжить.',
+    tr0: '🔒 Пробная неделя закончилась. Твои тренировки и веса сохранены — оформи <b>Ферма PRO</b>, и продолжаем.',
   },
   uk: {
     missed: ['Сьогодні за планом: <b>%t</b>. Тренування в застосунку не бачу. Ще не пізно — а якщо зробив, відміть.', 'День тренування, а запису немає. Тренування саме себе не зробить: <b>%t</b> чекає.', 'Пропустив <b>%t</b>? Один пропуск — випадковість, два — звичка. Завтра без варіантів.'],
@@ -633,6 +729,9 @@ const REM2 = {
     food: 'Їжі за сьогодні не бачу. Запиши до сну — без цифр не видно прогресу.',
     foodSv: 'Сьогодні жодного запису по їжі. Жереш наосліп — а потім дивуєшся.',
     week: 'Тиждень закрито: тренувань — <b>%n</b>.', rec: ' Рекордів — <b>%r</b> 🏆.', resp: ' Поважаю.',
+    tr2: '⏳ Пробний тиждень на фермі закінчується через 2 дні. Щоб не втратити програму й прогрес — оформи <b>Ферма PRO</b> у застосунку.',
+    tr1: '⏳ Сьогодні останній день пробного тижня. Завтра ворота зачиняться — оформи <b>Ферма PRO</b>, щоб продовжити.',
+    tr0: '🔒 Пробний тиждень закінчився. Твої тренування й ваги збережені — оформи <b>Ферма PRO</b>, і продовжуємо.',
   },
   en: {
     missed: ['On the plan today: <b>%t</b>. I don\'t see the workout in the app. It\'s not too late — and if you did it, log it.', 'Workout day, but nothing logged. <b>%t</b> won\'t do itself.', 'Skipped <b>%t</b>? One miss is an accident, two is a habit. Tomorrow, no excuses.'],
@@ -648,6 +747,9 @@ const REM2 = {
     food: 'No food logged today. Log it before bed — without numbers there\'s no progress to see.',
     foodSv: 'Not a single food entry today. Eating blind — and then acting surprised.',
     week: 'Week closed: workouts — <b>%n</b>.', rec: ' PRs — <b>%r</b> 🏆.', resp: ' Respect.',
+    tr2: '⏳ Your trial week on the farm ends in 2 days. To keep your program and progress, get <b>Farm PRO</b> in the app.',
+    tr1: '⏳ Today is the last day of your trial week. Tomorrow the gates close — get <b>Farm PRO</b> to keep going.',
+    tr0: '🔒 Your trial week is over. Your workouts and weights are saved — get <b>Farm PRO</b> and let\'s keep going.',
   },
 };
 const isoD = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
@@ -674,7 +776,11 @@ function remText(m, local, seed) {
   } else {
     if (tdT && lw !== td && fd && fd < td) main = rpick(X[sv ? 'missedSv' : 'missed'], seed).replace('%t', tdT);
     else if (tmT) main = rpick(R.tomorrow, seed).replace('%t', tmT);
-    if (dow === 0 && Date.now() - (m.u || 0) < 3 * 864e5 && (m.w7 || 0) >= 2) pre = X.week.replace('%n', m.w7) + ((m.p7 || 0) > 0 ? X.rec.replace('%r', m.p7) : '') + X.resp;
+    const tl = m.te ? m.te - Date.now() : null;
+    if (tl !== null && tl > 864e5 && tl <= 2 * 864e5) pre = X.tr2;
+    else if (tl !== null && tl > 0 && tl <= 864e5) pre = X.tr1;
+    else if (tl !== null && tl <= 0 && tl > -864e5) pre = X.tr0;
+    else if (dow === 0 && Date.now() - (m.u || 0) < 3 * 864e5 && (m.w7 || 0) >= 2) pre = X.week.replace('%n', m.w7) + ((m.p7 || 0) > 0 ? X.rec.replace('%r', m.p7) : '') + X.resp;
     /* еда: только тем, кто её записывает (была запись за последнюю неделю), и не поверх «пропустил тренировку» */
     if (lf && lf < td && dDiff(lf, td) <= 7 && (!main || lw === td || !tdT)) extra = '🍽 ' + (sv ? X.foodSv : X.food);
   }
@@ -711,7 +817,7 @@ async function remApi(request, env) {
   if (s === null) return json({ error: 'data' }, 400);
   const l = ['ru', 'uk', 'en'].includes(b.l) ? b.l : 'ru';
   const n = (v) => Math.max(0, Math.min(99, Math.round(Number(v) || 0)));
-  const meta = { tz, s, u: Date.now(), l, lw: isoD(b.lw), fd: isoD(b.fd), lf: isoD(b.lf), wt: isoD(b.wt), sv: b.sv ? 1 : 0, w7: n(b.w7), p7: n(b.p7) };
+  const meta = { tz, s, u: Date.now(), l, lw: isoD(b.lw), fd: isoD(b.fd), lf: isoD(b.lf), wt: isoD(b.wt), sv: b.sv ? 1 : 0, w7: n(b.w7), p7: n(b.p7), te: Number(b.te) > 0 && Number(b.te) < 4e12 ? Math.round(Number(b.te)) : 0 };
   if (JSON.stringify(meta).length > 1000) return json({ error: 'size' }, 413);
   await env.BC.put(key, '', { metadata: meta });
   return json({ ok: true, on: true });
@@ -747,6 +853,8 @@ export default {
     if (url.pathname === '/rem') return remApi(request, env);
     if (url.pathname === '/ping') return pingApi(request, env);
     if (url.pathname === '/admin') return adminApi(request, env);
+    if (url.pathname === '/me') return meApi(request, env);
+    if (url.pathname === '/tribute') return tributeApi(request, env);
     const secret = await secretOf(env.BOT_TOKEN);
 
     if (request.method === 'GET' && url.pathname === '/setup') {
