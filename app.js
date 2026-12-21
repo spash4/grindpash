@@ -944,6 +944,21 @@
     if (ACC.te && ACC.te > now) return 'trial';
     return 'expired';
   }
+  function isFounder() { return !!(ACC && ACC.st === 'founder'); }
+  function founderCongrats(tries) {
+    var seen = ''; try { seen = localStorage.getItem('gp-fnd') || ''; } catch (e) {}
+    if (seen || !isFounder() || !S.prof) return;
+    if (!$('sheet-bg').hidden || cur === 'onb') { if ((tries || 0) < 30) setTimeout(function () { founderCongrats((tries || 0) + 1); }, 2000); return; }
+    try { localStorage.setItem('gp-fnd', '1'); } catch (e) {}
+    haptic('ok');
+    openSheet('Ферма GrindPash', '🎉 Поздравляем!', '<div class="center" style="font-size:56px;line-height:1;margin:4px 0 10px">🐂</div><h2 class="center" style="margin:0 0 8px">' + t1('Ты — Основатель фермы') + '</h2><p class="muted center">' + t1('Ты успел до закрытия ворот. Всё в приложении — программы, тренер, питание и всё, что появится потом, — для тебя навсегда бесплатно.') + '</p><p class="muted center">' + t1('Ничего делать не нужно: статус уже закреплён за твоим Telegram. Его видно в профиле.') + '</p><button class="btn" type="button" id="fc-share">' + t1('Позвать друга 🐂') + '</button><button class="btn ghost" type="button" id="fc-ok">' + t1('Отлично, погнали') + '</button>', function (b) {
+      b.querySelector('#fc-ok').onclick = function () { closeSheet(true); };
+      b.querySelector('#fc-share').onclick = function () {
+        var u = 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/GrindPashBot/ferma') + '&text=' + encodeURIComponent(t1('Заходи на ферму GrindPash, пока бесплатно — потом ворота закроются 🐂'));
+        openLink(u);
+      };
+    });
+  }
   function accFull() { var s = accState(); return s !== 'expired' && s !== 'notg'; }
   var accBusy = false;
   function accSync(cb) {
@@ -955,7 +970,7 @@
         if (j && j.st) { ACC = { st: j.st, until: j.until || 0, te: j.te || 0, kind: j.kind || '', t: Date.now() }; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
       })
       .catch(function () {})
-      .then(function () { accBusy = false; applyAccess(); if (cb) cb(); });
+      .then(function () { accBusy = false; applyAccess(); founderCongrats(); if (cb) cb(); });
   }
   function openLink(u) { if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank'); }
   function daysLeft(ms) { return Math.max(0, Math.ceil((ms - Date.now()) / 864e5)); }
@@ -1003,6 +1018,7 @@
   function renderAcc() {
     var el = $('p-acc'); if (!el) return;
     var s = accState(), h;
+    if (s === 'open' && isFounder()) s = 'founder';
     if (s === 'founder') h = '<div class="acc-b gold">🐂</div><div class="stack" style="gap:2px"><b>' + t1('Основатель фермы') + '</b><span class="muted small">' + t1('Всё открыто навсегда и бесплатно — спасибо, что был с фермой с самого начала.') + '</span></div>';
     else if (s === 'pro') h = '<div class="acc-b gold">⭐</div><div class="stack" style="gap:2px"><b>' + t1('Ферма PRO') + '</b><span class="muted small">' + (ACC.until > 4e12 ? t1('Навсегда') : tt('Активна до %s', new Date(ACC.until).toLocaleDateString(LOC))) + '</span></div>';
     else if (s === 'trial') h = '<div class="acc-b">⏳</div><div class="stack" style="gap:2px"><b>' + t1('Пробная неделя') + '</b><span class="muted small">' + tt('Осталось %s дн. — потом нужен PRO', daysLeft(ACC.te)) + '</span></div><button class="btn sm" type="button" id="acc-pro">PRO</button>';
@@ -1027,9 +1043,12 @@
       } else el.hidden = true;
       return;
     }
-    if (!el.dataset.on) {
-      el.dataset.on = '1'; el.className = 'gate';
-      el.innerHTML = '<div class="g-t">' + t1('🔒 Ферма закрывается через') + '</div><div class="g-c" id="gate-c"></div><div class="g-s">' + t1('Успей стать 🐂 Основателем: кто внутри до закрытия — получает всё навсегда бесплатно.') + '</div>';
+    var fnd = isFounder();
+    if (el.dataset.on !== (fnd ? 'f' : '1')) {
+      el.dataset.on = fnd ? 'f' : '1'; el.className = 'gate';
+      el.innerHTML = fnd
+        ? '<div class="g-t">' + t1('✅ Ты Основатель фермы') + '</div><div class="g-s" style="margin:4px 0 6px">' + t1('Всё в приложении навсегда бесплатно. Ничего делать не нужно.') + '</div><div class="g-t" style="font-size:11px;opacity:.8">' + t1('Для остальных ворота закрываются через') + '</div><div class="g-c" id="gate-c"></div><div class="g-s">' + t1('Позови друзей, пока открыто 🐂') + '</div>'
+        : '<div class="g-t">' + t1('🔒 Ферма закрывается через') + '</div><div class="g-c" id="gate-c"></div><div class="g-s">' + t1('Успей стать 🐂 Основателем: кто внутри до закрытия — получает всё навсегда бесплатно.') + '</div>';
       el.onclick = function () {
         openSheet('Ферма GrindPash', '🐂 Основатель фермы', '<p class="muted">' + t1('Скоро приложение станет платным. Все, кто открыл ферму через бота в Telegram до закрытия ворот, получают статус Основателя: полный доступ ко всему, навсегда и бесплатно.') + '</p><p class="muted">' + t1('Ты уже внутри — ничего делать не нужно. Позови друзей, пока ворота открыты.') + '</p><button class="btn" id="gate-share">' + t1('Позвать друга 🐂') + '</button>', function (b) {
           b.querySelector('#gate-share').onclick = function () {
