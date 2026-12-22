@@ -1051,7 +1051,10 @@
       x.fillStyle = goldV(285, 340); spacedFit(L.h, '700 #px "Playfair Display"', 64, 14, 860, W / 2, 338);
       x.fillStyle = '#d6b56b'; spacedFit(L.s, '600 #px "Cormorant Garamond"', 24, 7, 760, W / 2, 380);
       x.fillStyle = 'rgba(240,232,214,.82)'; x.font = 'italic 500 31px "Cormorant Garamond"'; x.fillText(L.p, W / 2, 438);
-      x.fillStyle = '#ffffff'; fit(name, 'italic 700 #px "Playfair Display"', 70, 980); x.fillText(name, W / 2, 516);
+      /* ник: мягкое тёплое свечение, без неона */
+      fit(name, 'italic 700 #px "Playfair Display"', 70, 980);
+      x.save(); x.shadowColor = 'rgba(236,190,96,.55)'; x.shadowBlur = 34; x.fillStyle = 'rgba(255,236,190,.9)'; x.fillText(name, W / 2, 516);
+      x.shadowColor = 'rgba(236,190,96,.35)'; x.shadowBlur = 12; x.fillStyle = '#fffaf0'; x.fillText(name, W / 2, 516); x.restore();
       x.shadowBlur = 0; barbell(W / 2, 552); x.shadowBlur = 10;
       x.fillStyle = 'rgba(240,232,214,.82)'; fit(fem ? L.f : L.m, 'italic 500 #px "Cormorant Garamond"', 30, 1040); x.fillText(fem ? L.f : L.m, W / 2, 604);
       var st = (fem ? L.st_f : L.st) + (num ? ' ' + L.n + num : '');
