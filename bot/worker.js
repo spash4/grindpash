@@ -583,6 +583,34 @@ async function accessOf(env, uid, admin) {
   else st = 'expired';
   return { st, until: until || null, kind: until ? sub.kind : null, te: founder ? null : te, gate: GATE_AT, now };
 }
+/* номер основателя: по дню первого захода, при равенстве — по uid. После закрытия ворот не меняется */
+async function founderNum(env, uid) {
+  const me = await env.DB.prepare('SELECT u.first_day d FROM users u WHERE u.uid = ?1').bind(uid).first();
+  if (!me || !me.d) return null;
+  const r = await env.DB.prepare('SELECT COUNT(*) n FROM acc a JOIN users u ON u.uid = a.uid WHERE a.seen < ?1 AND (u.first_day < ?2 OR (u.first_day = ?2 AND a.uid <= ?3))').bind(GATE_AT, me.d, uid).first();
+  return r ? r.n : null;
+}
+/* основатель ли (без записи в базу: человек из чата, который ни разу не открывал приложение, основателем не становится) */
+async function isFounderUid(env, uid) {
+  const a = await env.DB.prepare('SELECT seen FROM acc WHERE uid = ?1').bind(uid).first();
+  return !!(a && a.seen < GATE_AT);
+}
+/* метка «Основатель фермы» в чате обсуждения канала. Бот — админ чата с правом «Управление метками».
+ * Ставим один раз на человека и чат (KV tag:<uid>:<chat>), чужие метки и админов не трогаем. */
+const FOUNDER_TAG = 'Основатель фермы';
+async function tagFounder(env, chatId, from) {
+  if (!from || from.is_bot || !env.DB || !env.BC) return;
+  const uid = await uidOf(from.id, env.BOT_TOKEN), key = 'tag:' + uid + ':' + chatId;
+  if (await env.BC.get(key)) return;
+  await statsInit(env);
+  if (!(await isFounderUid(env, uid))) { if (Date.now() >= GATE_AT) await env.BC.put(key, '0', { expirationTtl: 30 * 86400 }); return; }
+  const cm = await tg(env, 'getChatMember', { chat_id: chatId, user_id: from.id });
+  const st = cm.ok && cm.result && cm.result.status;
+  if (st !== 'member' && st !== 'restricted') { if (st === 'administrator' || st === 'creator') await env.BC.put(key, 'admin'); return; }
+  if (cm.result.tag) { await env.BC.put(key, 'own'); return; }
+  const r = await tg(env, 'setChatMemberTag', { chat_id: chatId, user_id: from.id, tag: FOUNDER_TAG });
+  if (r.ok) await env.BC.put(key, '1');
+}
 async function meApi(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
@@ -594,7 +622,37 @@ async function meApi(request, env) {
   if (!env.DB) return json({ st: 'founder', gate: GATE_AT, now: Date.now() }); /* без базы никого не блокируем */
   await statsInit(env);
   const uid = await uidOf(user.id, env.BOT_TOKEN);
-  return json(await accessOf(env, uid, isAdmin(env, user.id)));
+  const acc = await accessOf(env, uid, isAdmin(env, user.id));
+  if (acc.st === 'founder') acc.fn = await founderNum(env, uid);
+  return json(acc);
+}
+/* сертификат основателя: приложение рисует картинку, сервер проверяет статус и бот присылает её в личку */
+async function certApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  const raw = await request.text();
+  if (raw.length > 3000000) return json({ error: 'size' }, 413);
+  let b; try { b = JSON.parse(raw); } catch (e) { return json({ error: 'json' }, 400); }
+  const user = await checkInit(b.init, env.BOT_TOKEN);
+  if (!user) return json({ error: 'auth' }, 401);
+  if (!env.DB || !env.BC) return json({ error: 'storage' }, 503);
+  await statsInit(env);
+  const uid = await uidOf(user.id, env.BOT_TOKEN);
+  if (!isAdmin(env, user.id) && !(await isFounderUid(env, uid))) return json({ error: 'forbidden' }, 403);
+  const rk = 'cert:' + uid;
+  if (await env.BC.get(rk)) return json({ error: 'often' }, 429);
+  const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ''));
+  if (!m) return json({ error: 'bad' }, 400);
+  const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  const l = ['ru', 'uk', 'en'].includes(b.l) ? b.l : 'ru';
+  const cap = { ru: '🐂 Твой сертификат Основателя фермы GrindPash. Ты был с нами с самого начала — спасибо!', uk: '🐂 Твій сертифікат Засновника ферми GrindPash. Ти був із нами від самого початку — дякуємо!', en: '🐂 Your GrindPash Farm Founder certificate. You were here from the very start — thank you!' }[l];
+  const fd = new FormData();
+  fd.append('chat_id', String(user.id)); fd.append('caption', cap);
+  fd.append('document', new Blob([bin], { type: 'image/' + m[1] }), 'GrindPash_' + ({ ru: 'Сертификат_основателя', uk: 'Сертифікат_засновника', en: 'Founder_Certificate' }[l]) + (m[1] === 'png' ? '.png' : '.jpg'));
+  const r = await (await fetch('https://api.telegram.org/bot' + env.BOT_TOKEN + '/sendDocument', { method: 'POST', body: fd })).json();
+  if (!r.ok) return json({ error: 'send', d: r.description || '' }, 502);
+  await env.BC.put(rk, '1', { expirationTtl: 600 });
+  return json({ ok: true });
 }
 /* предложение своего упражнения; админ может скрыть (op: 'hide') */
 async function exSugApi(request, env) {
@@ -888,13 +946,14 @@ export default {
     if (url.pathname === '/me') return meApi(request, env);
     if (url.pathname === '/tribute') return tributeApi(request, env);
     if (url.pathname === '/exsug') return exSugApi(request, env);
+    if (url.pathname === '/cert') return certApi(request, env);
     const secret = await secretOf(env.BOT_TOKEN);
 
     if (request.method === 'GET' && url.pathname === '/setup') {
       const hook = await tg(env, 'setWebhook', {
         url: url.origin + '/webhook',
         secret_token: secret,
-        allowed_updates: ['message'],
+        allowed_updates: ['message', 'chat_member'],
       });
       const cmds = await tg(env, 'setMyCommands', {
         commands: [{ command: 'start', description: 'Добро пожаловать на ферму' }],
@@ -911,6 +970,16 @@ export default {
       let u;
       try { u = await request.json(); } catch (e) { return new Response('bad request', { status: 400 }); }
       const m = u && u.message;
+      /* чат обсуждения: основателям — метка «Основатель фермы» (при сообщении или вступлении) */
+      const gm = m && m.chat && (m.chat.type === 'supergroup' || m.chat.type === 'group') ? m : null;
+      const cmu = u && u.chat_member;
+      if (gm || cmu) {
+        try {
+          if (gm) { await tagFounder(env, gm.chat.id, gm.from); for (const nm of gm.new_chat_members || []) await tagFounder(env, gm.chat.id, nm); }
+          if (cmu && cmu.new_chat_member && cmu.new_chat_member.status === 'member') await tagFounder(env, cmu.chat.id, cmu.new_chat_member.user);
+        } catch (e) {}
+        return new Response('ok');
+      }
       if (m && m.chat && m.chat.type === 'private') {
         const text = String(m.text || '').trim();
         const l = langOf(m.from && m.from.language_code), kb = keyboard(l);
