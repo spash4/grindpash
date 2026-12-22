@@ -1147,6 +1147,105 @@
     o.querySelector('#cfx-send').addEventListener('click', function () { certSend(cv, this); });
   }
 
+  /* ---------------- звания и достижения ----------------
+   * Всё считается из истории тренировок (S.logs) и дневника еды. Открытые — в CloudStorage, ключ ac (["bench:2", "rank:4", ...]).
+   * Картинки: rank/r1..r10.webp и ach/<категория>.webp (золото); бронза/серебро/платина — перекраска фильтром. Пока картинок нет — нарисованная замена. */
+  var RANKS = [[0, 'Телёнок'], [5, 'Бычок'], [15, 'Молодой бык'], [30, 'Бык'], [50, 'Бык-пахарь'], [80, 'Матёрый бык'], [120, 'Буйвол'], [180, 'Бизон'], [260, 'Вожак фермы'], [400, 'Легенда фермы']];
+  var RANK_IMG = 0;   /* сколько картинок званий уже есть (rank/r1..rN.webp) */
+  var ACH_IMG = {};   /* категории, у которых есть картинка ach/<k>.webp */
+  var TIERS = ['', 'Бронза', 'Серебро', 'Золото', 'Платина'];
+  function liftMax(re) { var m = 0; S.logs.forEach(function (L) { L.ex.forEach(function (x) { if (re.test(x.n)) x.s.forEach(function (s) { if (s[1] >= 1 && s[0] > m) m = s[0]; }); }); }); return m; }
+  function weekKey(ts) { var d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
+  function bestRun(sorted, step) { var best = 0, run = 0, prev = null; sorted.forEach(function (v) { run = prev !== null && Math.abs(v - prev - step) < step * 0.2 ? run + 1 : 1; if (run > best) best = run; prev = v; }); return best; }
+  function achCats() {
+    var bw = (S.prof && S.prof.weight) || 80, fem = S.prof && S.prof.sex === 'f';
+    var kg = function (m) { return m.map(function (k) { return Math.round(bw * k / 2.5) * 2.5; }); };
+    var wk = {}; S.logs.forEach(function (L) { var k = weekKey(L.ts); wk[k] = (wk[k] || 0) + 1; });
+    var weeks = Object.keys(wk).filter(function (k) { return wk[k] >= 2; }).map(Number).sort(function (a, b) { return a - b; });
+    var fd = {}; (S.fdays || []).forEach(function (d) { fd[d] = 1; }); Object.keys(S.food || {}).forEach(function (d) { if ((S.food[d] || []).length) fd[d] = 1; });
+    var fdays = Object.keys(fd).sort().map(function (d) { var p = d.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime(); });
+    var ton = 0, prs = 0, early = 0, night = 0;
+    S.logs.forEach(function (L) { prs += L.pr || 0; var h = new Date(L.ts).getHours(); if (h >= 4 && h < 8) early++; if (h >= 22 || h < 4) night++; L.ex.forEach(function (x) { x.s.forEach(function (s) { ton += (s[0] || 0) * (s[1] || 0); }); }); });
+    var bench = liftMax(/^Жим штанги лёжа$/), squat = liftMax(/^(Присед со штангой|Присед в Смите)$/), dead = liftMax(/^Мёртвая тяга$/);
+    return [
+      { k: 'bench', n: 'Жим лёжа', v: bench, t: kg(fem ? [.5, .75, 1, 1.25] : [.75, 1, 1.25, 1.5]), u: 'кг', d: 'Рабочий вес в жиме штанги лёжа хотя бы на 1 повтор. Пороги считаются от твоего веса тела.' },
+      { k: 'squat', n: 'Присед', v: squat, t: kg(fem ? [.75, 1, 1.25, 1.5] : [1, 1.5, 1.75, 2]), u: 'кг', d: 'Присед со штангой или в Смите хотя бы на 1 повтор. Пороги считаются от твоего веса тела.' },
+      { k: 'dead', n: 'Становая тяга', v: dead, t: kg(fem ? [1, 1.25, 1.5, 2] : [1.25, 1.75, 2, 2.5]), u: 'кг', d: 'Мёртвая тяга хотя бы на 1 повтор. Пороги считаются от твоего веса тела.' },
+      { k: 'club', n: 'Клуб 100', v: bench, t: [0, 0, 0, 100], u: 'кг', d: '100 кг в жиме штанги лёжа. Классика зала.', one: 1 },
+      { k: 'streak', n: 'Серия недель', v: bestRun(weeks, 7 * 864e5), t: [2, 4, 12, 26], u: 'нед.', d: 'Недели подряд, в которых было хотя бы 2 тренировки.' },
+      { k: 'count', n: 'Тренировки', v: S.logs.length, t: [10, 50, 100, 250], u: '', d: 'Сколько тренировок ты записал в приложении.' },
+      { k: 'ton', n: 'Тоннаж', v: Math.round(ton / 1000), t: [10, 50, 100, 500], u: 'т', d: 'Сколько ты поднял за всё время: вес × повторы во всех подходах.', tn: ['Поднял двух слонов', 'Поднял танк', 'Поднял кита', 'Поднял поезд'] },
+      { k: 'pr', n: 'Рекорды', v: prs, t: [1, 10, 50, 100], u: '', d: 'Личные рекорды: когда побил свой лучший результат в упражнении.' },
+      { k: 'food', n: 'Питание', v: bestRun(fdays, 864e5), t: [7, 14, 30, 90], u: 'дн.', d: 'Дни подряд, когда ты записывал еду в дневник.' },
+      { k: 'early', n: 'Ранний бык', v: early, t: [1, 5, 15, 30], u: '', d: 'Тренировки, законченные до 8 утра.' },
+      { k: 'night', n: 'Ночной бык', v: night, t: [1, 5, 15, 30], u: '', d: 'Тренировки, законченные после 22:00.' }
+    ].map(function (c) { var tier = 0; c.t.forEach(function (th, i) { if (th > 0 && c.v >= th) tier = i + 1; }); c.tier = tier; return c; });
+  }
+  function rankOf(n) { var r = 0; RANKS.forEach(function (x, i) { if (n >= x[0]) r = i; }); return r; }
+  var ACH_IC = { bench: '🏋️', squat: '🦵', dead: '⛓️', club: '💯', streak: '🔥', count: '🏆', ton: '🐘', pr: '📈', food: '🍽️', early: '🌅', night: '🌙' };
+  function medalHTML(c, tier, big) {
+    var cls = 'medal t' + tier + (big ? ' big' : '');
+    if (!tier) cls += ' off';
+    return ACH_IMG[c.k] ? '<span class="' + cls + '"><img src="ach/' + c.k + '.webp" alt=""></span>' : '<span class="' + cls + '"><i>' + ACH_IC[c.k] + '</i></span>';
+  }
+  function rankHTML(r, big) { return r < RANK_IMG ? '<span class="rank-ic' + (big ? ' big' : '') + '"><img src="rank/r' + (r + 1) + '.webp" alt=""></span>' : '<span class="rank-ic fb r' + r + (big ? ' big' : '') + '"><i>🐂</i><b>' + (r + 1) + '</b></span>'; }
+  function renderAch() {
+    var el = $('p-rank'), ea = $('p-ach'); if (!el || !ea || !S.prof) return;
+    var n = S.logs.length, r = rankOf(n), nx = RANKS[r + 1];
+    el.innerHTML = '<div class="row rank-row">' + rankHTML(r) + '<div class="stack" style="gap:3px;flex:1"><span class="label">' + t1('Звание') + ' · ' + (r + 1) + '/' + RANKS.length + '</span><b class="rank-n">' + esc(t1(RANKS[r][1])) + '</b>' +
+      (nx ? '<div class="meter"><i style="width:' + Math.min(100, (n - RANKS[r][0]) / (nx[0] - RANKS[r][0]) * 100) + '%"></i></div><span class="muted small">' + tt('Ещё %s трен. до звания «%s»', nx[0] - n, t1(nx[1])) + '</span>' : '<span class="muted small">' + t1('Высшее звание фермы') + '</span>') + '</div></div>';
+    el.onclick = function () { haptic(); rankSheet(); };
+    var cs = achCats(), got = cs.reduce(function (a, c) { return a + (c.one ? (c.tier ? 1 : 0) : c.tier); }, 0), all = cs.reduce(function (a, c) { return a + (c.one ? 1 : 4); }, 0);
+    ea.innerHTML = '<div class="row"><h3>' + t1('Достижения') + '</h3><span class="muted small">' + tt('%s из %s', got, all) + '</span></div><div class="ach-grid">' + cs.map(function (c) {
+      return '<button type="button" class="ach-b" data-k="' + c.k + '">' + medalHTML(c, c.tier) + '<span>' + esc(t1(c.n)) + '</span>' + (c.one ? '' : '<em>' + (c.tier ? esc(t1(TIERS[c.tier])) : t1('закрыто')) + '</em>') + '</button>';
+    }).join('') + '</div>';
+    ea.querySelectorAll('.ach-b').forEach(function (b) { b.addEventListener('click', function () { haptic(); achSheet(b.dataset.k); }); });
+  }
+  function achVal(c, v) { return (c.k === 'ton' ? fmt(v) : String(Math.round(v * 10) / 10).replace('.', I18.lang === 'en' ? '.' : ',')) + (c.u ? ' ' + t1(c.u) : ''); }
+  function achSheet(k) {
+    var c = achCats().filter(function (x) { return x.k === k; })[0]; if (!c) return;
+    var rows = c.t.map(function (th, i) { if (!th) return ''; var ok = c.v >= th, pct = Math.min(100, c.v / th * 100);
+      return '<div class="ach-tier' + (ok ? ' ok' : '') + '">' + medalHTML(c, ok ? i + 1 : 0) + '<div class="stack" style="gap:4px;flex:1"><b>' + (c.one ? esc(t1(c.n)) : esc(t1(TIERS[i + 1]))) + (c.tn ? ' · ' + esc(t1(c.tn[i])) : '') + '</b><span class="muted small">' + achVal(c, th) + (ok ? ' · ✓ ' + t1('открыто') : ' · ' + tt('сейчас %s', achVal(c, c.v))) + '</span>' + (ok ? '' : '<div class="meter"><i style="width:' + pct + '%"></i></div>') + '</div></div>'; }).join('');
+    openSheet(t1('Достижения'), t1(c.n), '<div class="center" style="margin:4px 0 12px">' + medalHTML(c, c.tier || 0, true) + '</div><p class="muted small">' + esc(t1(c.d)) + '</p><div class="stack" style="gap:8px">' + rows + '</div>');
+  }
+  function rankSheet() {
+    var n = S.logs.length, r = rankOf(n);
+    openSheet(t1('Звание'), t1(RANKS[r][1]), '<div class="center" style="margin:4px 0 12px">' + rankHTML(r, true) + '</div><p class="muted small">' + t1('Звание растёт с каждой тренировкой. Пропускать нельзя — только пахать.') + '</p><div class="stack" style="gap:6px">' + RANKS.map(function (x, i) {
+      return '<div class="rank-li' + (i === r ? ' cur' : '') + (i > r ? ' off' : '') + '">' + rankHTML(i) + '<b>' + esc(t1(x[1])) + '</b><span class="muted small">' + tt('%s трен.', x[0]) + '</span></div>';
+    }).join('') + '</div>');
+  }
+  /* новые открытия: сравнить с сохранёнными, показать по очереди */
+  function achKeys() { var o = ['rank:' + rankOf(S.logs.length)]; achCats().forEach(function (c) { for (var i = 1; i <= c.tier; i++) if (c.t[i - 1] > 0) o.push(c.k + ':' + i); }); return o; }
+  function achCheck(tries) {
+    if (!S.prof || !S.achSeen) return;
+    if (!$('sheet-bg').hidden || document.querySelector('.cfx,.afx') || cur === 'onb') { if ((tries || 0) < 60) setTimeout(function () { achCheck((tries || 0) + 1); }, 1500); return; }
+    var now = achKeys(), seen = S.achSeen, fresh = now.filter(function (k) { return seen.indexOf(k) < 0; });
+    if (!fresh.length) return;
+    S.achSeen = seen.concat(fresh); Store.set('ac', S.achSeen);
+    var cs = achCats(), q = [];
+    fresh.forEach(function (k) {
+      var p = k.split(':'), t = +p[1];
+      if (p[0] === 'rank') { if (t > 0) q.push({ rank: t }); return; }
+      var c = cs.filter(function (x) { return x.k === p[0]; })[0]; if (!c) return;
+      /* из одной категории показываем только высший новый уровень */
+      q = q.filter(function (x) { return x.c !== c.k; }); q.push({ c: c.k, cat: c, tier: t });
+    });
+    if (q.length) achReveal(q, 0);
+  }
+  function achReveal(q, i) {
+    var it = q[i]; if (!it) { if (cur === 'prof') renderAch(); return; }
+    var o = document.createElement('div'); o.className = 'afx';
+    var dust = ''; for (var d = 0; d < 22; d++) dust += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (3 + Math.random() * 4).toFixed(2) + 's;--w:' + (Math.random() * 3).toFixed(2) + 's;--s:' + (2 + Math.random() * 3).toFixed(1) + 'px"></i>';
+    var ic, k, title, sub;
+    if (it.rank) { ic = rankHTML(it.rank, true); k = t1('Новое звание'); title = t1(RANKS[it.rank][1]); sub = tt('%s тренировок — ферма это видит 🐂', RANKS[it.rank][0]); }
+    else { ic = medalHTML(it.cat, it.tier, true); k = t1('Новое достижение'); title = t1(it.cat.n) + (it.cat.one ? '' : ' · ' + t1(TIERS[it.tier])); sub = it.cat.tn ? t1(it.cat.tn[it.tier - 1]) : achVal(it.cat, it.cat.t[it.tier - 1]); }
+    o.innerHTML = '<div class="cfx-dust" aria-hidden="true">' + dust + '</div><div class="afx-in"><span class="cfx-k">' + esc(k) + '</span><div class="afx-ic">' + ic + '</div><b class="afx-t">' + esc(title) + '</b><span class="afx-s">' + esc(sub) + '</span>' +
+      '<button class="btn gold" type="button" id="afx-ok">' + (i < q.length - 1 ? t1('Дальше') : t1('Круто 🐂')) + '</button></div>';
+    document.body.appendChild(o); haptic('ok');
+    requestAnimationFrame(function () { o.classList.add('on'); });
+    o.querySelector('#afx-ok').addEventListener('click', function () { haptic(); o.classList.remove('on'); setTimeout(function () { o.remove(); achReveal(q, i + 1); }, 400); });
+  }
+
   function isFounder() { return !!(ACC && ACC.st === 'founder'); }
   function founderCongrats(tries) {
     var seen = '', cpop = ''; try { seen = localStorage.getItem('gp-fnd') || ''; cpop = localStorage.getItem('gp-cpop') || ''; } catch (e) {}
@@ -1596,7 +1695,7 @@
     var val = JSON.stringify(L); if (val.length > 4000) { L.ex.forEach(function (x) { x.s = x.s.slice(0, 6); }); val = JSON.stringify(L); }
     Store.set('w_' + ts, val);
     S.logs.unshift(L);
-    statPing('workout'); setTimeout(remSync, 500);
+    statPing('workout'); setTimeout(remSync, 500); setTimeout(achCheck, 1200);
     /* сделал текущую или более позднюю тренировку этой недели — следующей становится та, что после неё */
     if (D.wk === S.prof.wk && D.day >= S.prof.day && (D.prog || 'ul') === progKey()) advanceFrom(D.wk, D.day);
     var plans = {}; D.ex.forEach(function (x) { plans[x.n] = x.plan; });
@@ -2199,7 +2298,7 @@
 
   /* ---------------- PROFILE ---------------- */
   function renderProf() {
-    renderAcc();
+    renderAcc(); renderAch();
     var pr = S.prof, T = targets();
     var nm = (user && (user.first_name || user.username)) || pr.name || 'Атлет';
     $('p-name').textContent = nm;
@@ -2419,8 +2518,9 @@
   if (user && user.id) $('p-id').textContent = ' · ID ' + user.id;
 
   /* ---------------- версия и язык ---------------- */
-  var APP_VER = '2.9';
+  var APP_VER = '3.0';
   var NEWS = {
+    '3.0': ['Звания и достижения: 10 званий от Телёнка до Легенды фермы и медали за жим, присед, становую, серии, рекорды и питание. Уже сделанные тренировки засчитаны.', 'Сертификат основателя теперь приходит письмом с восковой печатью.'],
     '2.9': ['Основателям фермы — именной сертификат с номером и золотая монета в профиле. Бот пришлёт сертификат файлом.', 'В чате канала у основателей появится метка «Основатель фермы».', 'Новые картинки техники для 12 упражнений: вертикальная и горизонтальная тяга, пуловер, жим гантелей сидя, махи, бабочка на заднюю дельту, молотки, выпады, гак, присед в Смите, гиперэкстензия.'],
     '2.8': ['Свои упражнения: если нужного нет в базе, добавь своё — в конструкторе программ, при замене или в справочнике.', 'Дневник сахара для диабетиков: сахар, инсулин, углеводы и ХЕ в «Питании», замеры до и после тренировки и отчёт для врача. Включается в профиле, данные остаются только в твоём Telegram.'],
     '2.7': ['Новые картинки техники: 15 упражнений перерисованы или добавлены, среди них тяга штанги в наклоне и оба новых упражнения гибридного сплита.', 'Девушкам карта мышц теперь показывает женскую фигуру.'],
@@ -2468,7 +2568,8 @@
   Store.keys().then(function (keys) {
     var wk = keys.filter(function (k) { return k.indexOf('w_') === 0; });
     var ups = keys.filter(function (k) { return k.indexOf('up_') === 0; });
-    return Store.get(['pr', 'cp', 'fr', 'wd', 'rs', 'sw', 'mx'].concat(wk, ups)).then(function (o) {
+    return Store.get(['pr', 'cp', 'fr', 'wd', 'rs', 'sw', 'mx', 'ac'].concat(wk, ups)).then(function (o) {
+      S.achSeen = parseJ(o.ac, null);
       S.myx = parseJ(o.mx, []); myxApply();
       ups.forEach(function (k) { var u = parseJ(o[k], null); if (u) upToProg(k.slice(3), u); });
       S.prof = parseJ(o.pr, null); S.custom = parseJ(o.cp, []); S.recent = parseJ(o.fr, []); S.draft = parseJ(o.wd, null); S.rest = parseJ(o.rs, {}); S.swap = parseJ(o.sw, {}); if (S.prof) { buildMe(); setProg(progKey()); if (S.prof.wk > WK) { S.prof.wk = 1; S.prof.day = 0; } }
@@ -2476,6 +2577,7 @@
       S.fdays = keys.filter(function (k) { return /^f_\d{8}$/.test(k); }).map(function (k) { return k.slice(2, 6) + '-' + k.slice(6, 8) + '-' + k.slice(8, 10); }).sort();
       if (!S.prof) { try { localStorage.setItem('gp-ver', APP_VER); } catch (e) {} onbStart(); }
       else { show(S.draft ? 'train' : 'home'); newsOnce(); coachPopOnce(); remSync(); statPing('open'); }
+      if (S.prof) { if (!S.achSeen) { S.achSeen = achKeys(); Store.set('ac', S.achSeen); } else setTimeout(achCheck, 2500); } else S.achSeen = [];
       applyAccess(); accSync();
       document.addEventListener('visibilitychange', function () { if (!document.hidden && accState() !== 'founder') accSync(); });
     });

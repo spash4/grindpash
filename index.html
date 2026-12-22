@@ -199,6 +199,60 @@ body.locked .cpop { display: none; }
 .cfx-h span { color: #e2bd62; }
 .cfx-stage::after { content: ''; position: absolute; inset: -40% -60%; z-index: 6; pointer-events: none; background: linear-gradient(105deg, transparent 42%, rgba(255,236,190,.0) 46%, rgba(255,236,190,.35) 50%, rgba(255,236,190,0) 54%, transparent 58%); transform: translateX(-60%); opacity: 0; }
 .cfx.done .cfx-stage::after { animation: cfxShine 1.6s ease .1s 1; }
+/* звания и достижения */
+.rank-card { appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.rank-row { gap: 14px; align-items: center; }
+.rank-n { font-family: "Playfair Display", var(--wide); font-size: 22px; color: #f3dfaa; }
+.rank-ic { width: 64px; height: 64px; flex: none; display: grid; place-items: center; position: relative; }
+.rank-ic img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 12px rgba(0,0,0,.6)); }
+.rank-ic.big { width: 150px; height: 150px; margin: 0 auto; }
+.rank-ic.fb { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a3024, #15110c); box-shadow: inset 0 0 0 3px #6b5636, 0 4px 14px rgba(0,0,0,.6); }
+.rank-ic.fb i { font-style: normal; font-size: 28px; }
+.rank-ic.fb.big i { font-size: 64px; }
+.rank-ic.fb b { position: absolute; right: -2px; bottom: -2px; min-width: 22px; height: 22px; border-radius: 11px; background: #d6a948; color: #1a1408; font-size: 12px; display: grid; place-items: center; padding: 0 5px; }
+.rank-ic.fb.r6, .rank-ic.fb.r7 { box-shadow: inset 0 0 0 3px #b8b8c0, 0 4px 14px rgba(0,0,0,.6); }
+.rank-ic.fb.r8, .rank-ic.fb.r9 { box-shadow: inset 0 0 0 3px #e2bd62, 0 0 22px rgba(226,189,98,.35); }
+.rank-li { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 12px; }
+.rank-li .rank-ic { width: 44px; height: 44px; }
+.rank-li .rank-ic.fb i { font-size: 20px; }
+.rank-li b { flex: 1; }
+.rank-li.cur { background: rgba(214,169,72,.12); box-shadow: inset 0 0 0 1px rgba(214,169,72,.45); }
+.rank-li.off { opacity: .45; }
+.ach-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; }
+.ach-b { appearance: none; background: none; border: 0; color: inherit; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; padding: 0; }
+.ach-b span { font-size: 11px; line-height: 1.2; text-align: center; }
+.ach-b em { font-style: normal; font-size: 10px; color: var(--muted); }
+.medal { width: 58px; height: 58px; display: grid; place-items: center; position: relative; flex: none; }
+.medal.big { width: 140px; height: 140px; margin: 0 auto; }
+.medal img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 8px rgba(0,0,0,.5)); }
+.medal i { font-style: normal; font-size: 24px; width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; }
+.medal.big i { font-size: 58px; }
+.medal.t1 i { background: radial-gradient(circle at 35% 30%, #e7a76b, #8a4f22); box-shadow: inset 0 0 0 3px #b8743d, 0 3px 10px rgba(0,0,0,.5); }
+.medal.t2 i { background: radial-gradient(circle at 35% 30%, #f2f3f6, #8d929c); box-shadow: inset 0 0 0 3px #c3c7cf, 0 3px 10px rgba(0,0,0,.5); }
+.medal.t3 i { background: radial-gradient(circle at 35% 30%, #fbe39c, #b9862f); box-shadow: inset 0 0 0 3px #e2bd62, 0 0 16px rgba(226,189,98,.35); }
+.medal.t4 i { background: radial-gradient(circle at 35% 30%, #ffffff, #9fb7c9); box-shadow: inset 0 0 0 3px #d7e6f2, 0 0 18px rgba(190,220,245,.45); }
+.medal.off i { background: #1b1b1b; box-shadow: inset 0 0 0 2px #2c2c2c; filter: grayscale(1); opacity: .45; }
+.medal.t1 img { filter: sepia(.9) saturate(1.6) hue-rotate(-18deg) brightness(.82) drop-shadow(0 3px 8px rgba(0,0,0,.5)); }
+.medal.t2 img { filter: grayscale(1) brightness(1.18) contrast(1.05) drop-shadow(0 3px 8px rgba(0,0,0,.5)); }
+.medal.t4 img { filter: grayscale(.9) brightness(1.3) hue-rotate(170deg) saturate(.6) drop-shadow(0 0 10px rgba(190,220,245,.5)); }
+.medal.off img { filter: grayscale(1) brightness(.35); opacity: .7; }
+.ach-tier { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; background: var(--panel2); }
+.ach-tier .medal { width: 46px; height: 46px; }
+.ach-tier .medal i { font-size: 18px; }
+.ach-tier.ok { box-shadow: inset 0 0 0 1px rgba(214,169,72,.35); }
+.afx { position: fixed; inset: 0; z-index: 300; background: radial-gradient(90% 60% at 50% 42%, rgba(214,169,72,.18), transparent 60%), #050403; display: grid; place-items: center; opacity: 0; transition: opacity .5s; overflow: hidden; padding: 24px; }
+.afx.on { opacity: 1; }
+.afx-in { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; width: 100%; max-width: 380px; }
+.afx-ic { perspective: 600px; margin: 10px 0; }
+.afx.on .afx-ic > * { animation: afxSpin 1.4s cubic-bezier(.2,.8,.2,1) both; }
+.afx-ic .medal.big, .afx-ic .rank-ic.big { width: 180px; height: 180px; }
+.afx-ic .medal.big i, .afx-ic .rank-ic.fb.big i { font-size: 76px; }
+.afx-t { font: 700 26px/1.2 "Playfair Display", var(--wide); color: #f6e6b8; text-shadow: 0 0 24px rgba(236,190,96,.4); }
+.afx-s { color: #b89a5a; font-size: 15px; margin-bottom: 14px; }
+.afx .btn { width: 100%; }
+.afx.on .afx-t, .afx.on .afx-s, .afx.on .btn, .afx.on .cfx-k { animation: afxUp .7s ease .6s both; }
+@keyframes afxSpin { 0% { transform: scale(.2) rotateY(540deg); opacity: 0; filter: brightness(2.5); } 60% { opacity: 1; } 100% { transform: none; filter: drop-shadow(0 0 28px rgba(236,190,96,.45)); } }
+@keyframes afxUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes cfxIn { from { opacity: 0; transform: translateY(40px) scale(.9) rotate(-2deg); } to { opacity: 1; transform: none; } }
 @keyframes cfxFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes cfxPulse { 0%, 100% { filter: drop-shadow(0 0 6px rgba(200,40,40,.4)); transform: translate(-50%, -50%) scale(1); } 50% { filter: drop-shadow(0 0 22px rgba(255,190,90,.75)); transform: translate(-50%, -50%) scale(1.06); } }
@@ -739,6 +793,8 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
   <section class="view" id="v-prof" hidden>
     <div class="prof"><div class="ava" id="p-ava"></div><div class="stack" style="gap:2px"><h2 id="p-name"></h2><span class="muted small" id="p-goal"></span></div></div>
     <div class="card stack acc" id="p-acc" style="gap:10px"></div>
+    <button type="button" class="card rank-card" id="p-rank"></button>
+    <div class="card stack" id="p-ach" style="gap:12px"></div>
     <div class="stats" id="p-stats"></div>
     <div class="card" id="p-targets"></div>
     <div class="card switch"><div class="stack" style="gap:2px"><b>Тренер</b><span class="muted small">Подсказки по весам, разбор после тренировки, контроль пропусков</span></div><button type="button" id="p-coach" aria-label="Тренер" aria-pressed="true"></button></div>
@@ -775,7 +831,7 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=e2af5136" data-v="a7c307dc"></script>
-<script src="app.js?v=dea11a9567"></script>
+<script src="i18n.js?v=e2af5136" data-v="92974825"></script>
+<script src="app.js?v=5a904d7e00"></script>
 </body>
 </html>
