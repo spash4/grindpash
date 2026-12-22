@@ -292,8 +292,8 @@
     var mv = volOfLog(L), sets = L.ex.reduce(function (a, x) { return a + x.s.length; }, 0);
     openSheet('Тренировка сохранена', L.title,
       '<div class="stats"><div><b>' + Math.round(vol).toLocaleString(LOC) + '</b><span>кг тоннаж</span></div><div><b>' + sets + '</b><span>' + plural(sets, 'подход', 'подхода', 'подходов') + '</span></div><div><b>' + (L.pr || 0) + '</b><span>' + plural(L.pr || 0, 'рекорд', 'рекорда', 'рекордов') + '</span></div></div>' +
-      (coach || '') + '<h3>Что проработал</h3>' + bodyMaps(mv, 6) + musList(mv) + '<button class="btn" type="button" id="rep-ok">Готово</button>',
-      function (b) { b.querySelector('#rep-ok').addEventListener('click', closeSheet); });
+      (coach || '') + '<h3>Что проработал</h3>' + bodyMaps(mv, 6) + musList(mv) + (diaOn() ? '<button class="btn ghost" type="button" id="rep-dia">🩸 ' + t1('Записать сахар после тренировки') + '</button>' : '') + '<button class="btn" type="button" id="rep-ok">Готово</button>',
+      function (b) { b.querySelector('#rep-ok').addEventListener('click', closeSheet); var rd = b.querySelector('#rep-dia'); if (rd) rd.addEventListener('click', function () { haptic(); loadGlu(today()).then(function () { gEntrySheet(today(), null, 'at'); }); }); });
   }
   function altsOf(n) {
     var e = EXDB.ex[n]; if (!e || !e.p) return [];
@@ -304,16 +304,17 @@
   var SWAP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';
   function swapSheet(xi) {
     var D = S.draft, x = D.ex[xi], orig = x.o || x.n, inDay = D.ex.map(function (e) { return e.n; }), alts = altsOf(orig).filter(function (a) { return inDay.indexOf(a.n) < 0; }), rem = true;
-    if (!alts.length) { toast('Для этого упражнения замены нет'); return; }
-    var thumb = function (n) { var t = TECH.tech[n], f = t && TECH.imgs[t.img]; return f ? '<img alt="" loading="lazy" src="' + f[0] + '">' : '<img alt="">'; };
+    var thumb = exThumb;
     var h = '<p class="muted small">Работают: <b style="color:var(--fg)">' + esc(musText(orig)) + '</b>. Выбери замену, если нет тренажёра или не чувствуешь мышцу.</p>' +
       '<div class="switch"><span class="small">Заменить и в следующих тренировках</span><button type="button" id="sw-rem" aria-label="Запомнить замену" aria-pressed="true"></button></div>' +
       (x.o ? '<button type="button" class="alt back" data-n="' + esc(orig) + '"><b>↩ Вернуть: ' + esc(orig) + '</b></button>' : '') +
-      '<div class="alts">' + alts.map(function (a) { var o = EXDB.ex[a.n]; return '<button type="button" class="alt" data-n="' + esc(a.n) + '">' + thumb(a.n) + '<div><b>' + esc(a.n) + '</b><span>' + esc(o.eq) + (a.rel ? ' · <em>похожее движение</em>' : '') + '</span></div></button>'; }).join('') + '</div>';
+      '<div class="alts">' + alts.map(function (a) { return '<button type="button" class="alt" data-n="' + esc(a.n) + '">' + thumb(a.n) + '<div><b>' + esc(a.n) + '</b><span>' + exSub(a.n) + (a.rel ? ' · <em>похожее движение</em>' : '') + '</span></div></button>'; }).join('') + '</div>' +
+      '<button type="button" class="alt myadd" id="sw-my"><i class="myth" aria-hidden="true">+</i><div><b>' + t1('Своё упражнение') + '</b><span>' + t1('Нет нужного в списке — добавь своё') + '</span></div></button>';
     openSheet('Замена', x.n, h, function (b) {
       var sw = b.querySelector('#sw-rem');
       sw.addEventListener('click', function () { rem = !rem; sw.setAttribute('aria-pressed', String(rem)); haptic(); });
-      b.querySelectorAll('.alt').forEach(function (btn) { btn.addEventListener('click', function () { doSwap(xi, btn.dataset.n, rem); }); });
+      b.querySelectorAll('.alt[data-n]').forEach(function (btn) { btn.addEventListener('click', function () { doSwap(xi, btn.dataset.n, rem); }); });
+      b.querySelector('#sw-my').addEventListener('click', function () { var e0 = EXDB.ex[orig]; haptic(); myxSheet(function (n) { doSwap(xi, n, rem); }, e0 && e0.p, function () { swapSheet(xi); }); });
     });
   }
   function doSwap(xi, nn, remember) {
@@ -324,8 +325,61 @@
     var at = xi;
     if (done.length) { var rest = Math.max(1, x.s.length - done.length); x.s = done; for (var i = 0; i < rest; i++) nx.s.push(blank()); D.ex.splice(xi + 1, 0, nx); at = xi + 1; }
     else { nx.s = x.s.map(blank); D.ex[xi] = nx; }
-    haptic('ok'); saveDraft(); closeSheet(); renderSess(); var c = document.querySelector('.xcard[data-x="' + at + '"]'); if (c) c.scrollIntoView({ block: 'start' });
+    haptic('ok'); saveDraft(); closeSheet(true); renderSess(); var c = document.querySelector('.xcard[data-x="' + at + '"]'); if (c) c.scrollIntoView({ block: 'start' });
     toast(nn === orig ? t1('Вернул исходное упражнение') : t1(remember ? 'Заменено и запомнено' : 'Заменено на сегодня'));
+  }
+
+
+  /* ---------------- свои упражнения: хранятся в ключе mx [{n,p,eq}], название уходит на сервер как предложение в общую базу ---------------- */
+  var MYX_MAX = 40;
+  function patM(p) { var m = null; Object.keys(EXDB.ex).some(function (k) { var e = EXDB.ex[k]; if (e.p === p && e.lib && !e.my && e.m) { m = e.m; return true; } return false; }); return m || {}; }
+  function myxApply() { (S.myx || []).forEach(function (x) { var e = EXDB.ex[x.n]; if (e && !e.my) return; EXDB.ex[x.n] = { p: x.p, eq: x.eq, m: patM(x.p), lib: 1, my: 1 }; }); }
+  function isMy(n) { var e = EXDB.ex[n]; return !!(e && e.my); }
+  function exThumb(n) { if (isMy(n)) return '<i class="myth" aria-hidden="true">★</i>'; var t = TECH.tech[n], f = t && TECH.imgs[t.img]; return f ? '<img alt="" loading="lazy" src="' + f[0] + '">' : '<img alt="">'; }
+  function exSub(n) { var e = EXDB.ex[n] || {}; return esc(t1(e.eq || '')) + (e.my ? ' · <em class="my">' + t1('моё') + '</em>' : ''); }
+  function eqList() { var o = {}; Object.keys(EXDB.ex).forEach(function (k) { var e = EXDB.ex[k]; if (e.lib && e.eq && !e.my) o[e.eq] = (o[e.eq] || 0) + 1; }); return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 8); }
+  function myxSuggest(x) {
+    if (!inTg || !tg.initData) return;
+    try { fetch(API + '/exsug', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData, n: x.n, p: x.p, eq: x.eq }) }).catch(function () {}); } catch (e) {}
+  }
+  /* sheet создания; done(name) вызывается после сохранения; pre — группа по умолчанию */
+  function myxSheet(done, pre, back) {
+    var st = { n: '', p: pre || '', eq: '' }, eqs = eqList();
+    function body() {
+      return '<p class="muted small">' + t1('Нет нужного упражнения в базе? Добавь своё — оно сразу появится в конструкторе программ, при замене и в истории, вес и прогресс будут считаться как обычно.') + '</p>' +
+        '<div class="field"><label for="mx-n">' + t1('Название') + '</label><div class="tinput"><input id="mx-n" type="text" maxlength="40" autocomplete="off" placeholder="' + esc(t1('Например: Тяга Т-грифа с упором в грудь')) + '" value="' + esc(st.n) + '"></div></div>' +
+        '<span class="label" style="margin-top:6px">' + t1('Какие мышцы работают') + '</span><div class="chips mxp">' + Object.keys(EXDB.pat).map(function (k) { return '<button type="button" class="chip" data-p="' + k + '" aria-pressed="' + (st.p === k) + '">' + esc(t1(EXDB.pat[k].l)) + '</button>'; }).join('') + '</div>' +
+        '<span class="label" style="margin-top:6px">' + t1('Инвентарь') + '</span><div class="chips mxe">' + eqs.map(function (q) { return '<button type="button" class="chip" data-e="' + esc(q) + '" aria-pressed="' + (st.eq === q) + '">' + esc(t1(q)) + '</button>'; }).join('') + '</div>' +
+        '<p class="err" id="mx-err" hidden></p>' +
+        '<button class="btn" type="button" id="mx-ok">' + t1('Добавить упражнение') + '</button>' +
+        '<p class="muted small center">' + t1('Название анонимно уйдёт в GrindPash. Упражнения, которые добавляют многие, я сделаю с техникой и добавлю в общую базу.') + '</p>';
+    }
+    function bind(b) {
+      var inp = b.querySelector('#mx-n'); inp.addEventListener('input', function () { st.n = inp.value; });
+      b.querySelectorAll('.mxp .chip').forEach(function (c) { c.addEventListener('click', function () { st.p = c.dataset.p; haptic(); b.querySelectorAll('.mxp .chip').forEach(function (o) { o.setAttribute('aria-pressed', String(o === c)); }); }); });
+      b.querySelectorAll('.mxe .chip').forEach(function (c) { c.addEventListener('click', function () { st.eq = c.dataset.e; haptic(); b.querySelectorAll('.mxe .chip').forEach(function (o) { o.setAttribute('aria-pressed', String(o === c)); }); }); });
+      b.querySelector('#mx-ok').addEventListener('click', function () {
+        var n = st.n.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim(), err = '';
+        if (n) n = n.charAt(0).toUpperCase() + n.slice(1);
+        var low = n.toLowerCase(), dup = Object.keys(EXDB.ex).filter(function (k) { return k.toLowerCase() === low; })[0];
+        if (n.length < 3) err = t1('Напиши название, хотя бы 3 буквы.');
+        else if (dup) err = EXDB.ex[dup].my ? t1('У тебя уже есть такое упражнение.') : t1('Такое упражнение уже есть в базе — найди его в списке.');
+        else if (!st.p) err = t1('Выбери, какие мышцы работают.');
+        else if (!st.eq) err = t1('Выбери инвентарь.');
+        else if ((S.myx || []).length >= MYX_MAX) err = tt('Не больше %s своих упражнений. Удали ненужные в справочнике.', MYX_MAX);
+        var e = b.querySelector('#mx-err'); if (err) { e.textContent = err; e.hidden = false; haptic('rigid'); return; }
+        var x = { n: n, p: st.p, eq: st.eq }; S.myx = (S.myx || []).concat([x]); Store.set('mx', S.myx); myxApply(); myxSuggest(x);
+        haptic('ok'); toast(t1('Упражнение добавлено')); done(n);
+      });
+    }
+    openSheet(t1('Своё упражнение'), t1('Новое упражнение'), body(), bind);
+    if (back) sheetBack = back;
+  }
+  function myxDelete(n, after) {
+    openSheet(t1('Своё упражнение'), n, '<p class="muted">' + t1('Удалить упражнение из твоего списка? История тренировок с ним сохранится.') + '</p><button class="btn" type="button" id="mxd-yes">' + t1('Удалить') + '</button><button class="btn ghost" type="button" id="mxd-no">' + t1('Отмена') + '</button>', function (b) {
+      b.querySelector('#mxd-no').addEventListener('click', function () { after ? after() : closeSheet(); });
+      b.querySelector('#mxd-yes').addEventListener('click', function () { S.myx = (S.myx || []).filter(function (x) { return x.n !== n; }); Store.set('mx', S.myx); if (isMy(n)) delete EXDB.ex[n]; haptic('ok'); toast(t1('Удалено')); after ? after() : closeSheet(); });
+    });
   }
 
   /* отдых: мелкие мышцы 2 мин, спина/грудь 3 мин, тяжёлые ноги 4 мин */
@@ -623,6 +677,13 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
 
   function techSheet(name) {
+    if (isMy(name)) {
+      var e = EXDB.ex[name];
+      openSheet('Техника', name, '<div class="noanim">' + t1('Это твоё упражнение. Если его добавят многие, я сделаю для него технику и добавлю в общую базу.') + '</div><p class="muted small">' + esc(t1(EXDB.pat[e.p] ? EXDB.pat[e.p].l : '')) + ' · ' + esc(t1(e.eq)) + '</p><button class="btn ghost" type="button" id="mx-del">' + t1('Удалить упражнение') + '</button>', function (b) {
+        b.querySelector('#mx-del').addEventListener('click', function () { var bk = sheetBack; haptic(); myxDelete(name, function () { if (bk) bk(); else closeSheet(true); }); });
+      });
+      return;
+    }
     var t = TECH.tech[name] || { cues: [] }, fr = t.img && TECH.imgs[t.img];
     var media = fr ? '<div class="anim' + (/\/v10[ab]\./.test(fr[0]) ? ' wide' : '') + '"><img alt="" src="' + fr[0] + '"><img class="f2" alt="Техника: ' + esc(name) + '" src="' + fr[1] + '"></div>' : '<div class="noanim">Анимацию к этому упражнению скоро добавлю. Пока ориентируйся на описание.</div>';
     openSheet('Техника', name, media + (t.cues.length ? '<ol class="cues">' + t.cues.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ol>' : ''));
@@ -1158,14 +1219,17 @@
   function ubPick(i) {
     var day = UB.d[i], groups = {};
     Object.keys(EXDB.ex).forEach(function (n) { var e = EXDB.ex[n]; if (!e.lib || !e.p) return; (groups[e.p] = groups[e.p] || []).push(n); });
-    var pats = Object.keys(EXDB.pat).filter(function (k) { return groups[k]; });
-    var thumb = function (n) { var t = TECH.tech[n], f = t && TECH.imgs[t.img]; return f ? '<img alt="" loading="lazy" src="' + f[0] + '">' : '<img alt="">'; };
+    var pats = [];
+    var thumb = exThumb;
     function body() {
+      groups = {}; Object.keys(EXDB.ex).forEach(function (n) { var e = EXDB.ex[n]; if (!e.lib || !e.p) return; (groups[e.p] = groups[e.p] || []).push(n); });
+      pats = Object.keys(EXDB.pat).filter(function (k) { return groups[k]; });
       var inDay = day.x.map(function (x) { return x[0]; });
       return '<div class="chips ubf">' + [['all', 'Все']].concat(pats.map(function (k) { return [k, EXDB.pat[k].l]; })).map(function (f) { return '<button type="button" class="chip" data-f="' + f[0] + '" aria-pressed="' + (ubF === f[0]) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>' +
         pats.filter(function (k) { return ubF === 'all' || ubF === k; }).map(function (k) {
-          return '<div class="libg"><h3>' + esc(EXDB.pat[k].l) + '</h3>' + groups[k].sort().map(function (n) { var on = inDay.indexOf(n) >= 0; return '<button type="button" class="alt ubpick' + (on ? ' on' : '') + '" data-n="' + esc(n) + '" aria-pressed="' + on + '">' + thumb(n) + '<div><b>' + esc(n) + '</b><span>' + esc(EXDB.ex[n].eq) + '</span></div><i class="ubchk">' + (on ? '✓' : '+') + '</i></button>'; }).join('') + '</div>';
-        }).join('') + '<button type="button" class="btn ubdone" id="ub-done">Готово · ' + day.x.length + '</button>';
+          return '<div class="libg"><h3>' + esc(EXDB.pat[k].l) + '</h3>' + groups[k].sort().map(function (n) { var on = inDay.indexOf(n) >= 0; return '<button type="button" class="alt ubpick' + (on ? ' on' : '') + '" data-n="' + esc(n) + '" aria-pressed="' + on + '">' + thumb(n) + '<div><b>' + esc(n) + '</b><span>' + exSub(n) + '</span></div><i class="ubchk">' + (on ? '✓' : '+') + '</i></button>'; }).join('') + '</div>';
+        }).join('') + '<button type="button" class="alt myadd" id="ub-my"><i class="myth" aria-hidden="true">+</i><div><b>' + t1('Своё упражнение') + '</b><span>' + t1('Нет нужного в списке — добавь своё') + '</span></div></button>' +
+        '<button type="button" class="btn ubdone" id="ub-done">Готово · ' + day.x.length + '</button>';
     }
     function bind(b) {
       b.querySelectorAll('.ubf .chip').forEach(function (c) { c.addEventListener('click', function () { ubF = c.dataset.f; haptic(); b.innerHTML = body(); bind(b); }); });
@@ -1176,6 +1240,7 @@
         haptic(); var on = k < 0; btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); btn.querySelector('.ubchk').textContent = on ? '✓' : '+'; b.querySelector('#ub-done').textContent = 'Готово · ' + day.x.length;
       }); });
       b.querySelector('#ub-done').addEventListener('click', function () { ubRender(i); });
+      b.querySelector('#ub-my').addEventListener('click', function () { haptic(); myxSheet(function (n) { if (day.x.length < UP_EX) day.x.push([n, upSets(n)]); ubPick(i); }, ubF !== 'all' ? ubF : '', function () { ubPick(i); }); });
     }
     openSheet('Тренировка ' + (i + 1), 'Выбери упражнения', body(), bind);
     sheetBack = function () { ubRender(i); };
@@ -1230,11 +1295,11 @@
   function libSheet(restore) {
     var groups = {};
     Object.keys(EXDB.ex).forEach(function (n) { var e = EXDB.ex[n]; if (!e.lib || !e.p) return; (groups[e.p] = groups[e.p] || []).push(n); });
-    var thumb = function (n) { var t = TECH.tech[n], f = t && TECH.imgs[t.img]; return f ? '<img alt="" loading="lazy" src="' + f[0] + '">' : '<img alt="">'; };
-    var h = Object.keys(EXDB.pat).filter(function (k) { return groups[k]; }).map(function (k) {
-      return '<div class="libg"><h3>' + esc(EXDB.pat[k].l) + '</h3>' + groups[k].sort().map(function (n) { return '<button type="button" class="alt" data-n="' + esc(n) + '">' + thumb(n) + '<div><b>' + esc(n) + '</b><span>' + esc(EXDB.ex[n].eq) + '</span></div></button>'; }).join('') + '</div>';
+    var thumb = exThumb;
+    var h = '<button type="button" class="alt myadd" id="lib-my"><i class="myth" aria-hidden="true">+</i><div><b>' + t1('Своё упражнение') + '</b><span>' + t1('Нет нужного в списке — добавь своё') + '</span></div></button>' + Object.keys(EXDB.pat).filter(function (k) { return groups[k]; }).map(function (k) {
+      return '<div class="libg"><h3>' + esc(EXDB.pat[k].l) + '</h3>' + groups[k].sort().map(function (n) { return '<button type="button" class="alt" data-n="' + esc(n) + '">' + thumb(n) + '<div><b>' + esc(n) + '</b><span>' + exSub(n) + '</span></div></button>'; }).join('') + '</div>';
     }).join('');
-    openSheet('Справочник', 'Техника упражнений', h, function (b) { b.querySelectorAll('.alt').forEach(function (btn) { btn.addEventListener('click', function () { var st = document.querySelector('.sheet').scrollTop; techSheet(btn.dataset.n); sheetBack = function () { libSheet(st); }; }); }); });
+    openSheet('Справочник', 'Техника упражнений', h, function (b) { b.querySelector('#lib-my').addEventListener('click', function () { haptic(); myxSheet(function () { libSheet(); }, '', function () { libSheet(); }); }); b.querySelectorAll('.alt[data-n]').forEach(function (btn) { btn.addEventListener('click', function () { var st = document.querySelector('.sheet').scrollTop; techSheet(btn.dataset.n); sheetBack = function () { libSheet(st); }; }); }); });
     if (restore) document.querySelector('.sheet').scrollTop = restore;
     hint('lib');
   }
@@ -1311,6 +1376,7 @@
     var D = S.draft; if (!D) return show('train');
     $('s-sub').textContent = (D.dl ? t1('Разгрузка · 40% от рабочего веса') + ' · ' : tt('Неделя %s', D.wk) + ' · ') + new Date(D.started).toLocaleDateString(LOC, { day: 'numeric', month: 'long' });
     $('s-title').textContent = D.title;
+    $('s-dia').hidden = !diaOn();
     $('s-list').innerHTML = D.ex.map(function (x, xi) {
       var plan = parsePlan(x.plan), last = lastOf(x.n), opts = optsFor(x), body = BODY.test(x.n), cardio = isCardio(x.n);
       return '<div class="xcard" data-x="' + xi + '"><div class="xh">' +
@@ -1429,6 +1495,238 @@
     });
   });
 
+
+  /* ---------------- дневник сахара (для диабетиков) ----------------
+   * Только дневник: ничего не считает за врача и не советует дозы.
+   * Хранится в CloudStorage человека, на наш сервер не уходит. Ключ g_YYYYMMDD — массив записей:
+   * { t:'08:30', g: сахар в ммоль/л, i: единицы инсулина, it: r|s|l|m (ультракороткий/короткий/длинный/смешанный), in: название, c: углеводы г, tg: метка, no: заметка }
+   * Настройки в S.prof: dia — включён, gu — 'mmol'|'mg', glo/ghi — целевой диапазон (ммоль/л), xe — граммов углеводов в 1 ХЕ. */
+  var DIA_TAGS = [['fast', 'Натощак'], ['bm', 'До еды'], ['am', 'После еды'], ['bt', 'До тренировки'], ['at', 'После тренировки'], ['bed', 'Перед сном'], ['night', 'Ночью']];
+  var DIA_INS = [['r', 'Ультракороткий'], ['s', 'Короткий'], ['l', 'Длинный'], ['m', 'Смешанный']];
+  var DIA_SHORT = { r: 'ультракор.', s: 'короткий', l: 'длинный', m: 'смешанный' };
+  S.glu = {};
+  function diaOn() { return !!(S.prof && S.prof.dia); }
+  function gMg() { return S.prof && S.prof.gu === 'mg'; }
+  function gUnit() { return gMg() ? t1('мг/дл') : t1('ммоль/л'); }
+  function gShow(mmol) { return gMg() ? String(Math.round(mmol * 18)) : fmt(mmol); }
+  function gLo() { return (S.prof && S.prof.glo) || 3.9; }
+  function gHi() { return (S.prof && S.prof.ghi) || 10; }
+  function xeG() { return (S.prof && S.prof.xe) || 12; }
+  function gCls(v) { return v < gLo() ? 'lo' : v > gHi() ? 'hi' : 'ok'; }
+  function tagName(k) { var t = DIA_TAGS.filter(function (x) { return x[0] === k; })[0]; return t ? t1(t[1]) : ''; }
+  function loadGlu(iso) {
+    if (S.glu[iso]) return Promise.resolve(S.glu[iso]);
+    return Store.get(['g_' + dkey(iso)]).then(function (o) { S.glu[iso] = parseJ(o['g_' + dkey(iso)], []); return S.glu[iso]; });
+  }
+  function saveGlu(iso) {
+    var a = (S.glu[iso] || []).sort(function (x, y) { return x.t < y.t ? -1 : x.t > y.t ? 1 : 0; });
+    var v = JSON.stringify(a); if (v.length > 4090) { toast(t1('На этот день слишком много записей')); return false; }
+    if (a.length) Store.set('g_' + dkey(iso), v); else Store.del('g_' + dkey(iso));
+    return true;
+  }
+  function nowHM() { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function daySumG(a) {
+    var g = a.filter(function (e) { return e.g > 0; }).map(function (e) { return e.g; }), o = { n: g.length, avg: 0, min: 0, max: 0, bol: 0, bas: 0, c: 0 };
+    if (g.length) { o.avg = g.reduce(function (s, x) { return s + x; }, 0) / g.length; o.min = Math.min.apply(null, g); o.max = Math.max.apply(null, g); }
+    a.forEach(function (e) { if (e.i > 0) { if (e.it === 'l') o.bas += e.i; else o.bol += e.i; } if (e.c > 0) o.c += e.c; });
+    return o;
+  }
+  function entryHTML(e, i) {
+    var parts = [];
+    if (e.i > 0) parts.push('💉 ' + tt('%s ед', fmt(e.i)) + ' · ' + t1(DIA_SHORT[e.it] || '') + (e.in ? ' · ' + esc(e.in) : ''));
+    if (e.c > 0) parts.push('🍞 ' + tt('%s г углеводов', Math.round(e.c)) + ' · ' + tt('%s ХЕ', fmt(e.c / xeG())));
+    if (e.no) parts.push('📝 ' + esc(e.no));
+    return '<div class="gent"><button type="button" class="gnm" data-i="' + i + '"><span class="gt">' + esc(e.t) + '</span>' +
+      (e.g > 0 ? '<span class="gv ' + gCls(e.g) + '">' + gShow(e.g) + '</span>' : '<span class="gv no">—</span>') +
+      '<span class="gx">' + (e.tg ? '<b>' + esc(tagName(e.tg)) + '</b>' : '') + parts.join('<br>') + '</span></button>' +
+      '<button type="button" class="del" data-i="' + i + '" aria-label="' + esc(t1('Удалить запись')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  }
+  function renderDia(iso, food) {
+    var el = $('f-dia'); if (!el) return;
+    if (!diaOn()) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    loadGlu(iso).then(function (a) {
+      if (S.day !== iso) return;
+      var s = daySumG(a), fc = food ? sumDay(food).c : 0, carbs = fc || s.c;
+      var chips = [];
+      if (s.n) chips.push('<div><b class="' + gCls(s.avg) + '">' + gShow(s.avg) + '</b><span>' + t1('средний сахар') + '</span></div>');
+      if (s.n > 1) chips.push('<div><b>' + gShow(s.min) + '–' + gShow(s.max) + '</b><span>' + t1('мин – макс') + '</span></div>');
+      if (s.bol || s.bas) chips.push('<div><b>' + fmt(s.bol + s.bas) + '</b><span>' + (s.bas && s.bol ? tt('ед инсулина (%s кор. + %s длин.)', fmt(s.bol), fmt(s.bas)) : t1('ед инсулина')) + '</span></div>');
+      if (carbs) chips.push('<div><b>' + fmt(carbs / xeG()) + '</b><span>' + tt('ХЕ · %s г углеводов', Math.round(carbs)) + '</span></div>');
+      el.innerHTML = '<div class="row"><h3>🩸 ' + t1('Сахар и инсулин') + '</h3><span class="muted small">' + gUnit() + '</span></div>' +
+        (chips.length ? '<div class="gsum">' + chips.join('') + '</div>' : '') +
+        '<div class="gents">' + (a.length ? a.map(entryHTML).join('') : '<p class="empty">' + t1('Записей пока нет. Добавь замер сахара, укол инсулина или съеденные углеводы.') + '</p>') + '</div>' +
+        '<div class="row" style="gap:8px"><button class="btn" type="button" id="g-add">' + t1('+ Запись') + '</button><button class="btn ghost" type="button" id="g-rep" style="width:auto;white-space:nowrap">' + t1('Отчёт') + '</button><button class="btn ghost" type="button" id="g-set" style="width:auto" aria-label="' + esc(t1('Настройки дневника')) + '">⚙︎</button></div>' +
+        '<p class="muted small">' + t1('Это дневник, а не медицинский совет. Дозы инсулина — только по назначению врача.') + '</p>';
+      $('g-add').addEventListener('click', function () { haptic(); gEntrySheet(iso); });
+      $('g-rep').addEventListener('click', function () { haptic(); gReport(7); });
+      $('g-set').addEventListener('click', function () { haptic(); diaSettings(); });
+      el.querySelectorAll('.gnm').forEach(function (b) { b.addEventListener('click', function () { haptic(); gEntrySheet(iso, +b.dataset.i); }); });
+      el.querySelectorAll('.gent .del').forEach(function (b) { b.addEventListener('click', function () { a.splice(+b.dataset.i, 1); saveGlu(iso); haptic(); renderDia(iso, food); }); });
+    });
+  }
+  /* добавить/изменить запись; preTag — метка по умолчанию (из тренировки); after — что открыть после сохранения */
+  function gEntrySheet(iso, idx, preTag, after) {
+    var a = S.glu[iso] || [], ed = idx != null ? a[idx] : null;
+    var e = ed ? JSON.parse(JSON.stringify(ed)) : { t: iso === today() ? nowHM() : '12:00', tg: preTag || '', it: '' };
+    if (!ed && !preTag) { var h = +e.t.slice(0, 2); e.tg = h < 10 ? 'fast' : h >= 22 || h < 5 ? 'bed' : ''; }
+    var names = (S.prof.gin || []);
+    var gval = e.g > 0 ? (gMg() ? String(Math.round(e.g * 18)) : fmt(e.g)) : '';
+    var h = '<div class="fields"><div class="field"><label for="g-t">' + t1('Время') + '</label><div class="tinput"><input id="g-t" type="time" value="' + esc(e.t) + '"></div></div>' +
+      '<div class="field"><label for="g-g">' + tt('Сахар, %s', gUnit()) + '</label><div class="big-in"><input id="g-g" inputmode="decimal" placeholder="' + (gMg() ? '110' : '6,1') + '" value="' + esc(gval) + '"></div></div></div>' +
+      '<div class="chips gtags">' + DIA_TAGS.map(function (x) { return '<button type="button" class="chip" data-tg="' + x[0] + '" aria-pressed="' + (e.tg === x[0]) + '">' + esc(t1(x[1])) + '</button>'; }).join('') + '</div>' +
+      '<span class="label" style="margin-top:8px">' + t1('Инсулин') + '</span><div class="chips gins">' + DIA_INS.map(function (x) { return '<button type="button" class="chip" data-it="' + x[0] + '" aria-pressed="' + (e.it === x[0]) + '">' + esc(t1(x[1])) + '</button>'; }).join('') + '</div>' +
+      '<div class="fields"><div class="field"><label for="g-i">' + t1('Единиц') + '</label><div class="big-in"><input id="g-i" inputmode="decimal" placeholder="0" value="' + esc(e.i > 0 ? fmt(e.i) : '') + '"><em>' + t1('ед') + '</em></div></div>' +
+      '<div class="field"><label for="g-in">' + t1('Препарат') + '</label><div class="tinput"><input id="g-in" maxlength="24" list="g-inl" placeholder="' + esc(t1('необязательно')) + '" value="' + esc(e.in || '') + '"></div><datalist id="g-inl">' + names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></div></div>' +
+      '<div class="fields"><div class="field"><label for="g-c">' + t1('Углеводы, г') + '</label><div class="big-in"><input id="g-c" inputmode="decimal" placeholder="0" value="' + esc(e.c > 0 ? Math.round(e.c) : '') + '"><em>' + t1('г') + '</em></div></div>' +
+      '<div class="field"><label>' + tt('Хлебные единицы (1 ХЕ = %s г)', xeG()) + '</label><div class="xeout" id="g-xe">' + (e.c > 0 ? fmt(e.c / xeG()) : '—') + '</div></div></div>' +
+      '<div class="field"><label for="g-no">' + t1('Заметка') + '</label><div class="tinput"><input id="g-no" maxlength="80" placeholder="' + esc(t1('Например: съел пиццу, болею, стресс')) + '" value="' + esc(e.no || '') + '"></div></div>' +
+      '<p class="err" id="g-err" hidden></p><button class="btn" type="button" id="g-ok">' + t1(ed ? 'Сохранить' : 'Добавить запись') + '</button>' +
+      (ed ? '<button class="btn ghost" type="button" id="g-del">' + t1('Удалить запись') + '</button>' : '');
+    openSheet(t1('Дневник сахара'), human(iso), h, function (b) {
+      b.querySelectorAll('.gtags .chip').forEach(function (c) { c.addEventListener('click', function () { e.tg = e.tg === c.dataset.tg ? '' : c.dataset.tg; haptic(); b.querySelectorAll('.gtags .chip').forEach(function (o) { o.setAttribute('aria-pressed', String(o.dataset.tg === e.tg)); }); }); });
+      b.querySelectorAll('.gins .chip').forEach(function (c) { c.addEventListener('click', function () { e.it = e.it === c.dataset.it ? '' : c.dataset.it; haptic(); b.querySelectorAll('.gins .chip').forEach(function (o) { o.setAttribute('aria-pressed', String(o.dataset.it === e.it)); }); }); });
+      b.querySelector('#g-c').addEventListener('input', function (ev) { var c = num(ev.target.value); b.querySelector('#g-xe').textContent = c > 0 ? fmt(c / xeG()) : '—'; });
+      if (ed) b.querySelector('#g-del').addEventListener('click', function () { a.splice(idx, 1); saveGlu(iso); haptic('ok'); closeSheet(true); if (after) after(); else if (cur === 'food') renderFood(); });
+      b.querySelector('#g-ok').addEventListener('click', function () {
+        var err = '', t = b.querySelector('#g-t').value || e.t, gv = num(b.querySelector('#g-g').value), iv = num(b.querySelector('#g-i').value), cv = num(b.querySelector('#g-c').value);
+        var nm = b.querySelector('#g-in').value.replace(/[<>]/g, '').trim().slice(0, 24), no = b.querySelector('#g-no').value.replace(/[<>]/g, '').trim().slice(0, 80);
+        var g = gv > 0 ? (gMg() ? gv / 18 : gv) : 0;
+        if (gv > 0 && (g < 1 || g > 35)) err = gMg() ? t1('Сахар должен быть от 18 до 630 мг/дл.') : t1('Сахар должен быть от 1 до 35 ммоль/л.');
+        else if (iv > 0 && iv > 150) err = t1('Проверь количество единиц инсулина.');
+        else if (iv > 0 && !e.it) err = t1('Выбери тип инсулина.');
+        else if (cv > 0 && cv > 500) err = t1('Проверь углеводы.');
+        else if (!(gv > 0) && !(iv > 0) && !(cv > 0) && !no) err = t1('Заполни хотя бы одно: сахар, инсулин, углеводы или заметку.');
+        var eb = b.querySelector('#g-err'); if (err) { eb.textContent = err; eb.hidden = false; haptic('rigid'); return; }
+        var o = { t: /^\d\d:\d\d$/.test(t) ? t : nowHM() };
+        if (g > 0) o.g = Math.round(g * 10) / 10;
+        if (iv > 0) { o.i = Math.round(iv * 2) / 2; o.it = e.it; if (nm) o.in = nm; }
+        if (cv > 0) o.c = Math.round(cv);
+        if (e.tg) o.tg = e.tg; if (no) o.no = no;
+        if (nm && names.indexOf(nm) < 0) { S.prof.gin = [nm].concat(names).slice(0, 6); Store.set('pr', S.prof); }
+        S.glu[iso] = a; if (ed) a[idx] = o; else a.push(o);
+        if (!saveGlu(iso)) return;
+        haptic('ok'); closeSheet(true);
+        toast(o.g ? (o.g < gLo() ? t1('Записано. Сахар ниже твоего целевого диапазона.') : o.g > gHi() ? t1('Записано. Сахар выше твоего целевого диапазона.') : t1('Записано')) : t1('Записано'));
+        if (after) after(); else if (cur === 'food') renderFood();
+      });
+    });
+  }
+  function diaSettings(first) {
+    var pr = S.prof, st = { gu: pr.gu || 'mmol', glo: gLo(), ghi: gHi(), xe: xeG() };
+    var cv = function (v) { return st.gu === 'mg' ? String(Math.round(v * 18)) : fmt(v); };
+    function body() {
+      return (first ? '<p class="muted">' + t1('Дневник для тех, у кого диабет: записывай сахар, инсулин и углеводы, а потом покажи отчёт врачу.') + '</p>' : '') +
+        '<span class="label">' + t1('Единицы сахара') + '</span><div class="chips gu"><button type="button" class="chip" data-u="mmol" aria-pressed="' + (st.gu === 'mmol') + '">' + t1('ммоль/л') + '</button><button type="button" class="chip" data-u="mg" aria-pressed="' + (st.gu === 'mg') + '">' + t1('мг/дл') + '</button></div>' +
+        '<span class="label" style="margin-top:8px">' + t1('Целевой диапазон — как сказал врач') + '</span><div class="fields"><div class="field"><label for="gs-lo">' + t1('От') + '</label><div class="big-in"><input id="gs-lo" inputmode="decimal" value="' + cv(st.glo) + '"></div></div><div class="field"><label for="gs-hi">' + t1('До') + '</label><div class="big-in"><input id="gs-hi" inputmode="decimal" value="' + cv(st.ghi) + '"></div></div></div>' +
+        '<span class="label" style="margin-top:8px">' + t1('1 хлебная единица (ХЕ)') + '</span><div class="chips gxe">' + [10, 12].map(function (x) { return '<button type="button" class="chip" data-x="' + x + '" aria-pressed="' + (st.xe === x) + '">' + tt('%s г углеводов', x) + '</button>'; }).join('') + '</div>' +
+        '<p class="muted small">' + t1('Данные дневника хранятся только в твоём аккаунте Telegram. На сервер GrindPash они не попадают.') + '</p>' +
+        '<p class="muted small">' + t1('Приложение не рассчитывает дозы и не заменяет врача. Дозы инсулина — только по назначению врача.') + '</p>' +
+        '<p class="err" id="gs-err" hidden></p><button class="btn" type="button" id="gs-ok">' + t1(first ? 'Включить дневник' : 'Сохранить') + '</button>' +
+        (first ? '' : '<button class="btn ghost" type="button" id="gs-off">' + t1('Выключить дневник') + '</button>');
+    }
+    function bind(b) {
+      var keep = function () { var lo = num(b.querySelector('#gs-lo').value), hi = num(b.querySelector('#gs-hi').value); if (lo > 0) st.glo = st.gu === 'mg' ? lo / 18 : lo; if (hi > 0) st.ghi = st.gu === 'mg' ? hi / 18 : hi; };
+      b.querySelectorAll('.gu .chip').forEach(function (c) { c.addEventListener('click', function () { keep(); st.gu = c.dataset.u; haptic(); b.innerHTML = body(); bind(b); }); });
+      b.querySelectorAll('.gxe .chip').forEach(function (c) { c.addEventListener('click', function () { keep(); st.xe = +c.dataset.x; haptic(); b.innerHTML = body(); bind(b); }); });
+      b.querySelector('#gs-ok').addEventListener('click', function () {
+        keep();
+        if (!(st.glo >= 2 && st.glo <= 10 && st.ghi > st.glo && st.ghi <= 20)) { var e = b.querySelector('#gs-err'); e.textContent = t1('Проверь целевой диапазон.'); e.hidden = false; return; }
+        pr.dia = true; pr.gu = st.gu; pr.glo = Math.round(st.glo * 10) / 10; pr.ghi = Math.round(st.ghi * 10) / 10; pr.xe = st.xe; Store.set('pr', pr);
+        haptic('ok'); closeSheet(true); $('p-dia').setAttribute('aria-pressed', 'true');
+        if (first) toast(t1('Дневник сахара включён — он в разделе «Питание»')); else toast(t1('Сохранено'));
+        if (cur === 'food') renderFood();
+      });
+      if (!first) b.querySelector('#gs-off').addEventListener('click', function () { pr.dia = false; Store.set('pr', pr); haptic(); closeSheet(true); $('p-dia').setAttribute('aria-pressed', 'false'); toast(t1('Дневник выключен. Записи сохранены.')); if (cur === 'food') renderFood(); });
+    }
+    openSheet(t1('Дневник сахара'), t1(first ? 'Включить дневник' : 'Настройки'), body(), bind);
+  }
+  /* отчёт за N дней: средний, % в диапазоне, низкие/высокие, инсулин и углеводы в день, тренировки, график */
+  function gReport(days) {
+    var isos = []; for (var i = days - 1; i >= 0; i--) isos.push(today(-i));
+    var gk = isos.map(function (d) { return 'g_' + dkey(d); }), fk = isos.map(function (d) { return 'f_' + dkey(d); });
+    Store.get(gk.concat(fk)).then(function (o) {
+      var D = isos.map(function (d) { var g = parseJ(o['g_' + dkey(d)], []), f = parseJ(o['f_' + dkey(d)], []); S.glu[d] = S.glu[d] || g; return { d: d, g: g, fc: f.length ? sumDay(f).c : 0 }; });
+      var all = [], bol = 0, bas = 0, insDays = 0, carbs = 0, cDays = 0, bt = [], at = [];
+      D.forEach(function (x) {
+        var s = daySumG(x.g); x.s = s;
+        x.g.forEach(function (e) { if (e.g > 0) { all.push({ d: x.d, t: e.t, g: e.g }); if (e.tg === 'bt') bt.push(e.g); if (e.tg === 'at') at.push(e.g); } });
+        if (s.bol || s.bas) { bol += s.bol; bas += s.bas; insDays++; }
+        var c = x.fc || s.c; if (c) { carbs += c; cDays++; }
+      });
+      var n = all.length, avg = n ? all.reduce(function (a, x) { return a + x.g; }, 0) / n : 0;
+      var inR = all.filter(function (x) { return gCls(x.g) === 'ok'; }).length, lo = all.filter(function (x) { return gCls(x.g) === 'lo'; }).length, hi = n - inR - lo;
+      var mean = function (a) { return a.reduce(function (s, x) { return s + x; }, 0) / a.length; };
+      var h = '<div class="chips grp">' + [7, 14, 30].map(function (x) { return '<button type="button" class="chip" data-d="' + x + '" aria-pressed="' + (x === days) + '">' + tt('%s дней', x) + '</button>'; }).join('') + '</div>';
+      if (!n && !insDays && !cDays) h += '<p class="empty">' + t1('За этот период записей нет.') + '</p>';
+      else {
+        h += '<div class="gsum big">' +
+          '<div><b class="' + (n ? gCls(avg) : '') + '">' + (n ? gShow(avg) : '—') + '</b><span>' + tt('средний сахар, %s', gUnit()) + '</span></div>' +
+          '<div><b>' + (n ? Math.round(inR / n * 100) + '%' : '—') + '</b><span>' + tt('в целевом диапазоне %s', gShow(gLo()) + '–' + gShow(gHi())) + '</span></div>' +
+          '<div><b class="' + (lo ? 'lo' : '') + '">' + lo + '</b><span>' + t1('ниже диапазона') + '</span></div>' +
+          '<div><b class="' + (hi ? 'hi' : '') + '">' + hi + '</b><span>' + t1('выше диапазона') + '</span></div>' +
+          '<div><b>' + n + '</b><span>' + t1('замеров') + '</span></div>' +
+          '<div><b>' + (insDays ? fmt(Math.round((bol + bas) / insDays * 10) / 10) : '—') + '</b><span>' + (insDays ? tt('ед инсулина в день (%s кор. + %s длин.)', fmt(Math.round(bol / insDays * 10) / 10), fmt(Math.round(bas / insDays * 10) / 10)) : t1('ед инсулина в день')) + '</span></div>' +
+          '<div><b>' + (cDays ? Math.round(carbs / cDays) : '—') + '</b><span>' + (cDays ? tt('г углеводов в день · %s ХЕ', fmt(Math.round(carbs / cDays / xeG() * 10) / 10)) : t1('г углеводов в день')) + '</span></div>' +
+          '</div>';
+        if (n > 1) h += gChart(all, isos);
+        if (bt.length && at.length) { var db = mean(at) - mean(bt); h += '<div class="card gtr"><b>🏋️ ' + t1('Тренировки') + '</b><span class="muted small">' + tt('Средний сахар до тренировки — %s, после — %s', gShow(mean(bt)), gShow(mean(at))) + ' (' + (db < 0 ? '−' : '+') + gShow(Math.abs(db)) + ' ' + gUnit() + ')</span></div>'; }
+      }
+      h += '<button class="btn" type="button" id="gr-copy">' + t1('Скопировать отчёт для врача') + '</button><textarea id="gr-txt" class="grtxt" readonly hidden></textarea>' +
+        '<p class="muted small">' + t1('Это дневник, а не медицинский совет. Дозы инсулина — только по назначению врача.') + '</p>';
+      openSheet(t1('Дневник сахара'), t1('Отчёт'), h, function (b) {
+        b.querySelectorAll('.grp .chip').forEach(function (c) { c.addEventListener('click', function () { haptic(); gReport(+c.dataset.d); }); });
+        b.querySelector('#gr-copy').addEventListener('click', function () {
+          var txt = gText(D, days, { n: n, avg: avg, inR: inR, lo: lo, hi: hi, bol: bol, bas: bas, insDays: insDays, carbs: carbs, cDays: cDays });
+          var ta = b.querySelector('#gr-txt'); ta.value = txt;
+          var shown = function () { ta.hidden = false; ta.focus(); ta.select(); toast(t1('Выдели текст и скопируй')); };
+          haptic('ok');
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast(t1('Отчёт скопирован — вставь его в чат с врачом')); }, shown); else shown();
+        });
+      });
+    });
+  }
+  function gChart(all, isos) {
+    var W = 320, H = 150, L = 30, R = 6, T = 8, B = 18;
+    var t0 = new Date(isos[0] + 'T00:00:00').getTime(), t1x = new Date(isos[isos.length - 1] + 'T23:59:59').getTime();
+    var mx = Math.max(gHi() + 2, Math.max.apply(null, all.map(function (x) { return x.g; })) + 1), mn = Math.max(0, Math.min(gLo() - 1, Math.min.apply(null, all.map(function (x) { return x.g; })) - 1));
+    var X = function (d, t) { var ms = new Date(d + 'T' + t + ':00').getTime(); return L + (ms - t0) / (t1x - t0) * (W - L - R); };
+    var Y = function (g) { return T + (1 - (g - mn) / (mx - mn)) * (H - T - B); };
+    var pts = all.map(function (x) { return [X(x.d, x.t), Y(x.g), gCls(x.g)]; });
+    var s = '<svg class="gch" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(t1('График сахара')) + '">' +
+      '<rect x="' + L + '" y="' + Y(gHi()) + '" width="' + (W - L - R) + '" height="' + (Y(gLo()) - Y(gHi())) + '" fill="rgba(80,190,120,.13)"/>' +
+      [gLo(), gHi()].map(function (v) { return '<text x="' + (L - 4) + '" y="' + (Y(v) + 3) + '" text-anchor="end">' + gShow(v) + '</text>'; }).join('') +
+      '<polyline fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2" points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>' +
+      pts.map(function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.6" class="' + p[2] + '"/>'; }).join('');
+    var step = isos.length > 14 ? 7 : isos.length > 7 ? 2 : 1;
+    isos.forEach(function (d, i) { if (i % step) return; var p = d.split('-'); s += '<text x="' + X(d, '12:00') + '" y="' + (H - 4) + '" text-anchor="middle">' + (+p[2]) + '.' + p[1] + '</text>'; });
+    return '<div class="card gchw">' + s + '</svg></div>';
+  }
+  function gText(D, days, z) {
+    var u = gUnit(), L = [];
+    L.push(tt('Дневник сахара · %s дней (%s – %s)', days, D[0].d.split('-').reverse().join('.'), D[D.length - 1].d.split('-').reverse().join('.')));
+    L.push(tt('Целевой диапазон: %s %s · 1 ХЕ = %s г', gShow(gLo()) + '–' + gShow(gHi()), u, xeG()));
+    if (z.n) L.push(tt('Средний сахар: %s %s · в диапазоне %s · ниже: %s · выше: %s · замеров: %s', gShow(z.avg), u, Math.round(z.inR / z.n * 100) + '%', z.lo, z.hi, z.n));
+    if (z.insDays) L.push(tt('Инсулин в среднем: %s ед/день (короткий %s, длинный %s)', fmt(Math.round((z.bol + z.bas) / z.insDays * 10) / 10), fmt(Math.round(z.bol / z.insDays * 10) / 10), fmt(Math.round(z.bas / z.insDays * 10) / 10)));
+    if (z.cDays) L.push(tt('Углеводы в среднем: %s г/день (%s ХЕ)', Math.round(z.carbs / z.cDays), fmt(Math.round(z.carbs / z.cDays / xeG() * 10) / 10)));
+    L.push('');
+    D.slice().reverse().forEach(function (x) {
+      if (!x.g.length && !x.fc) return;
+      L.push(x.d.split('-').reverse().join('.') + (x.fc ? ' · ' + tt('углеводы по дневнику еды: %s г', Math.round(x.fc)) : ''));
+      x.g.forEach(function (e) {
+        var p = [e.t];
+        if (e.g > 0) p.push(gShow(e.g) + ' ' + u);
+        if (e.tg) p.push(tagName(e.tg).toLowerCase());
+        if (e.i > 0) p.push(tt('%s ед', fmt(e.i)) + ' ' + t1(DIA_SHORT[e.it] || '') + (e.in ? ' (' + e.in + ')' : ''));
+        if (e.c > 0) p.push(tt('%s г углеводов', Math.round(e.c)));
+        if (e.no) p.push(e.no);
+        L.push('  ' + p.join(' · '));
+      });
+    });
+    L.push(''); L.push(t1('Записано в GrindPash'));
+    return L.join('\n');
+  }
+
   /* ---------------- FOOD ---------------- */
   function targets() { return calc(S.prof.weight, fatOf(S.prof), S.prof.goal, S.prof.age); }
   function loadDay(iso) {
@@ -1442,8 +1740,10 @@
     var iso = S.day; renderCoachFood();
     $('d-label').textContent = human(iso);
     $('d-next').disabled = iso >= today(); $('d-next').style.opacity = iso >= today() ? .3 : 1;
+    if (!diaOn()) renderDia(iso);
     loadDay(iso).then(function (a) {
       if (S.day !== iso) return;
+      renderDia(iso, a);
       var T = targets(), s = sumDay(a), left = Math.round(T.kcal - s.k);
       $('f-left').textContent = Math.abs(left).toLocaleString(LOC);
       $('f-left-t').textContent = left >= 0 ? 'ккал осталось из ' + T.kcal.toLocaleString(LOC) : 'ккал сверх нормы ' + T.kcal.toLocaleString(LOC);
@@ -1774,6 +2074,7 @@
     $('p-coach').setAttribute('aria-pressed', String(coachOn()));
     $('p-sv').setAttribute('aria-pressed', String(svOn()));
     $('p-rem').setAttribute('aria-pressed', String(!!S.prof.rem));
+    $('p-dia').setAttribute('aria-pressed', String(diaOn()));
     $('p-store').textContent = cloud ? 'Данные хранятся в твоём аккаунте Telegram и доступны на всех твоих устройствах.' : 'Сейчас данные хранятся только в этом браузере. Открой приложение через Telegram, чтобы они сохранялись в аккаунте.';
   }
   $('p-save').addEventListener('click', function () {
@@ -1789,6 +2090,11 @@
     toast(coachOn() ? 'Тренер снова с тобой' : 'Тренер отключён');
   });
   $('p-rem').addEventListener('click', function () { haptic(); remSet(!S.prof.rem); });
+  $('s-dia').addEventListener('click', function () {
+    var D = S.draft, any = D && D.ex.some(function (x) { return x.s.some(function (z) { return z.d; }); }); haptic();
+    loadGlu(today()).then(function () { gEntrySheet(today(), null, any ? 'at' : 'bt'); });
+  });
+  $('p-dia').addEventListener('click', function () { haptic(); if (diaOn()) diaSettings(); else diaSettings(true); });
   $('p-sv').addEventListener('click', function () {
     haptic();
     if (!(S.prof.age >= 18)) { toast(S.prof.age ? 'Режим «Без пощады» — только с 18 лет' : 'Сначала укажи возраст в «Мои данные»'); return; }
@@ -1953,10 +2259,13 @@
       h += '<div class="card"><h2>Тренировки по дням</h2>' + admChart(d, 'w', 'w') + '</div>';
       h += '<div class="card"><h2>Страны</h2><table class="adm-t"><tr><th>Страна</th><th>Людей</th><th>%</th><th>Тренир.</th></tr>' + j.countries.map(function (c) { return '<tr><td>' + flag(c.c) + ' ' + esc(cname(c.c)) + '</td><td>' + c.n + '</td><td>' + pct(c.n, n) + '%</td><td>' + (c.t || 0) + '</td></tr>'; }).join('') + '</table><p class="muted small" style="margin-top:8px">Страна — по IP в момент захода. С VPN покажет страну VPN. «Тренир.» — тренировались за 14 дней.</p></div>';
       h += '<div class="card"><h2>Язык и платформа</h2><table class="adm-t">' + j.langs.map(function (x) { return '<tr><td>' + (LANG_N[x.l] || esc(x.l)) + '</td><td>' + x.n + '</td><td>' + pct(x.n, n) + '%</td></tr>'; }).join('') + '</table><table class="adm-t" style="margin-top:10px">' + j.platforms.map(function (x) { return '<tr><td>' + esc(PLAT_N[x.p] || x.p) + '</td><td>' + x.n + '</td><td>' + pct(x.n, n) + '%</td></tr>'; }).join('') + '</table></div>';
+      var XS = j.exsug || [];
+      h += '<div class="card"><h2>Свои упражнения людей</h2><p class="muted small">Что добавляют сами, когда нет в базе. Число — сколько разных людей добавили. Сделал технику и добавил в базу под тем же названием — нажми ✓, у людей их версия сама заменится на твою.</p>' + (XS.length ? '<table class="adm-t">' + XS.map(function (x) { return '<tr><td><b>' + esc(x.name) + '</b><br><small class="muted">' + esc((EXDB.pat[x.p] || {}).l || x.p) + ' · ' + esc(x.eq) + '</small></td><td>' + x.n + '</td><td><button type="button" class="linkb xs-h" data-k="' + esc(x.k) + '" aria-label="Скрыть">✓</button></td></tr>'; }).join('') + '</table>' : '<p class="muted">Пока никто не добавлял.</p>') + '</div>';
       h += '<p class="muted small">Сервер считает с обновления 2.2. Когда старый пользователь заходит в первый раз после него, телефон присылает его историю: дни тренировок и записей еды. Поэтому старые дни на графиках дозаполняются по мере того, как люди возвращаются. Сессии до 2.2 не восстановить — в истории только дни активности.</p>';
       h += '<button type="button" class="btn ghost" id="adm-ref">Обновить</button>';
       el.innerHTML = h;
       $('adm-ref').addEventListener('click', function () { haptic(); renderAdm(); });
+      el.querySelectorAll('.xs-h').forEach(function (bt) { bt.addEventListener('click', function () { haptic(); bt.closest('tr').style.opacity = .3; fetch(API + '/exsug', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData, op: 'hide', k: bt.dataset.k }) }).catch(function () {}); }); });
     }).catch(function () { el.innerHTML = '<div class="adm-h"><h1>Админка</h1><p class="muted">Нет связи с сервером. Попробуй позже.</p></div>'; });
   }
   $('p-adm').addEventListener('click', function () { haptic(); show('adm'); });
@@ -1965,8 +2274,9 @@
   if (user && user.id) $('p-id').textContent = ' · ID ' + user.id;
 
   /* ---------------- версия и язык ---------------- */
-  var APP_VER = '2.7';
+  var APP_VER = '2.8';
   var NEWS = {
+    '2.8': ['Свои упражнения: если нужного нет в базе, добавь своё — в конструкторе программ, при замене или в справочнике.', 'Дневник сахара для диабетиков: сахар, инсулин, углеводы и ХЕ в «Питании», замеры до и после тренировки и отчёт для врача. Включается в профиле, данные остаются только в твоём Telegram.'],
     '2.7': ['Новые картинки техники: 15 упражнений перерисованы или добавлены, среди них тяга штанги в наклоне и оба новых упражнения гибридного сплита.', 'Девушкам карта мышц теперь показывает женскую фигуру.'],
     '2.6': ['Новая программа «Гибридный сплит»: Pull, Push, ноги и фулбади — 4 тренировки в неделю, цикл на 24 недели с разгрузкой.', 'Таймер отдыха теперь берёт время из программы: где-то 40 секунд, где-то 4 минуты.'],
     '2.5': ['Тренер стал умнее: напомнит о пропущенной тренировке, позовёт назад после паузы, по понедельникам попросит взвеситься, а в воскресенье подведёт итог недели.', 'Не больше 2 сообщений в день и никогда ночью. Включаются в профиле: «Напоминания в Telegram».'],
@@ -2012,7 +2322,8 @@
   Store.keys().then(function (keys) {
     var wk = keys.filter(function (k) { return k.indexOf('w_') === 0; });
     var ups = keys.filter(function (k) { return k.indexOf('up_') === 0; });
-    return Store.get(['pr', 'cp', 'fr', 'wd', 'rs', 'sw'].concat(wk, ups)).then(function (o) {
+    return Store.get(['pr', 'cp', 'fr', 'wd', 'rs', 'sw', 'mx'].concat(wk, ups)).then(function (o) {
+      S.myx = parseJ(o.mx, []); myxApply();
       ups.forEach(function (k) { var u = parseJ(o[k], null); if (u) upToProg(k.slice(3), u); });
       S.prof = parseJ(o.pr, null); S.custom = parseJ(o.cp, []); S.recent = parseJ(o.fr, []); S.draft = parseJ(o.wd, null); S.rest = parseJ(o.rs, {}); S.swap = parseJ(o.sw, {}); if (S.prof) { buildMe(); setProg(progKey()); if (S.prof.wk > WK) { S.prof.wk = 1; S.prof.day = 0; } }
       S.logs = wk.map(function (k) { return parseJ(o[k], null); }).filter(Boolean).sort(function (a, b) { return b.ts - a.ts; });

@@ -485,6 +485,9 @@ const STATS_SQL = [
   /* оплаты Tribute: until — до какого момента открыт PRO (мс) */
   'CREATE TABLE IF NOT EXISTS subs (uid TEXT PRIMARY KEY, until INTEGER, kind TEXT, upd INTEGER)',
   'CREATE TABLE IF NOT EXISTS pay_log (ts INTEGER, name TEXT, uid TEXT, period TEXT, amount INTEGER, currency TEXT)',
+  /* свои упражнения людей — предложения в общую базу. k — нормализованное название; n — сколько разных людей добавили; st=1 — админ скрыл */
+  'CREATE TABLE IF NOT EXISTS ex_sug (k TEXT PRIMARY KEY, name TEXT, p TEXT, eq TEXT, n INTEGER DEFAULT 0, first INTEGER, last INTEGER, st INTEGER DEFAULT 0)',
+  'CREATE TABLE IF NOT EXISTS ex_sug_u (k TEXT, uid TEXT, PRIMARY KEY (k, uid))',
 ];
 let statsReady = false;
 /* ворота фермы: кто появился до этого момента — 🐂 основатель (всё навсегда). После — 7 дней пробного периода, потом PRO. */
@@ -593,6 +596,34 @@ async function meApi(request, env) {
   const uid = await uidOf(user.id, env.BOT_TOKEN);
   return json(await accessOf(env, uid, isAdmin(env, user.id)));
 }
+/* предложение своего упражнения; админ может скрыть (op: 'hide') */
+async function exSugApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  const raw = await request.text();
+  if (raw.length > 6000) return json({ error: 'size' }, 413);
+  let b; try { b = JSON.parse(raw); } catch (e) { return json({ error: 'json' }, 400); }
+  const user = await checkInit(b.init, env.BOT_TOKEN);
+  if (!user) return json({ error: 'auth' }, 401);
+  if (!env.DB) return json({ error: 'storage' }, 503);
+  await statsInit(env);
+  if (b.op === 'hide') {
+    if (!isAdmin(env, user.id)) return json({ error: 'forbidden' }, 403);
+    await env.DB.prepare('UPDATE ex_sug SET st = 1 WHERE k = ?1').bind(String(b.k || '').slice(0, 60)).run();
+    return json({ ok: true });
+  }
+  const clean = (v, n) => String(v || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const name = clean(b.n, 40), p = clean(b.p, 12), eq = clean(b.eq, 20);
+  if (name.length < 3 || !/^[a-z]+$/.test(p)) return json({ error: 'bad' }, 400);
+  const k = name.toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 60);
+  const uid = await uidOf(user.id, env.BOT_TOKEN), now = Date.now();
+  const mine = await env.DB.prepare('SELECT COUNT(*) c FROM ex_sug_u WHERE uid = ?1').bind(uid).first();
+  if (mine && mine.c >= 60) return json({ ok: true, skip: 1 });
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO ex_sug_u (k, uid) VALUES (?1, ?2)').bind(k, uid).run();
+  if (!ins.meta || !ins.meta.changes) return json({ ok: true });
+  await env.DB.prepare('INSERT INTO ex_sug (k, name, p, eq, n, first, last) VALUES (?1, ?2, ?3, ?4, 1, ?5, ?5) ON CONFLICT(k) DO UPDATE SET n = n + 1, last = ?5').bind(k, name, p, eq, now).run();
+  return json({ ok: true });
+}
 const PERIOD_MS = { weekly: 7, monthly: 31, quarterly: 92, '3months': 92, half_year: 183, halfyear: 183, '6months': 183, yearly: 366, annual: 366, annually: 366, year: 366 };
 async function tributeApi(request, env) {
   if (request.method !== 'POST') return new Response('ok', { status: 200, headers: TEXT });
@@ -663,6 +694,7 @@ async function adminApi(request, env) {
     q('SELECT first_day day, COUNT(*) n FROM users WHERE first_day >= ?1 GROUP BY first_day', d30),
     q('SELECT SUM(workouts) w FROM act WHERE day >= ?1', d7),
     q('SELECT SUM(CASE WHEN day = ?1 THEN opens ELSE 0 END) st, SUM(opens) s7 FROM act WHERE day >= ?2', today, d7),
+    q('SELECT k, name, p, eq, n, last FROM ex_sug WHERE st = 0 ORDER BY n DESC, last DESC LIMIT 60'),
   ]);
   const days = {};
   for (let i = 29; i >= 0; i--) days[d(i)] = { day: d(i), a: 0, w: 0, n: 0, s: 0 };
@@ -670,7 +702,7 @@ async function adminApi(request, env) {
   r[6].results.forEach((x) => { if (days[x.day]) days[x.day].n = x.n; });
   const segs = { train: 0, look: 0, once: 0, gone: 0 };
   r[1].results.forEach((x) => { segs[x.s] = x.n; });
-  return json({ ok: true, today, total: r[0].results[0], w7: (r[7].results[0] || {}).w || 0, sess: r[8].results[0] || {}, segs, countries: r[2].results, langs: r[3].results, platforms: r[4].results, days: Object.values(days) });
+  return json({ ok: true, today, total: r[0].results[0], w7: (r[7].results[0] || {}).w || 0, sess: r[8].results[0] || {}, segs, exsug: r[9].results, countries: r[2].results, langs: r[3].results, platforms: r[4].results, days: Object.values(days) });
 }
 
 /* ---------- напоминания тренера (KV, привязка BC; данные в metadata ключа rem:<id>) ----------
@@ -855,6 +887,7 @@ export default {
     if (url.pathname === '/admin') return adminApi(request, env);
     if (url.pathname === '/me') return meApi(request, env);
     if (url.pathname === '/tribute') return tributeApi(request, env);
+    if (url.pathname === '/exsug') return exSugApi(request, env);
     const secret = await secretOf(env.BOT_TOKEN);
 
     if (request.method === 'GET' && url.pathname === '/setup') {

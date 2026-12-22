@@ -257,6 +257,36 @@ body.locked .cpop { display: none; }
 .alt b { display: block; font-weight: 600; font-size: 15px; line-height: 1.25; }
 .alt span { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; }
 .alt em { font-style: normal; color: var(--rec); }
+.myth { width: 54px; height: 72px; border-radius: 8px; background: #1c1a12; border: 1px solid #4a3d1a; color: #e8b64a; display: grid; place-items: center; font-style: normal; font-size: 24px; font-weight: 700; }
+.alt em.my { color: #e8b64a; }
+.dia { gap: 12px; }
+.gsum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.gsum > div { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.gsum b { font-family: var(--display); font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.gsum span { font-size: 12px; color: var(--muted); line-height: 1.25; }
+.gsum.big { margin-top: 4px; }
+b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi { color: #f5a641; }
+.gents { display: flex; flex-direction: column; gap: 6px; }
+.gent { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
+.gnm { appearance: none; font: inherit; color: var(--fg); background: none; border: 0; text-align: left; display: grid; grid-template-columns: 46px 52px minmax(0, 1fr); gap: 8px; align-items: center; padding: 9px 0 9px 10px; cursor: pointer; }
+.gt { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.gv { font-family: var(--display); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gv.no { color: var(--muted); }
+.gx { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.gx b { display: block; color: var(--fg); font-weight: 600; font-size: 13px; }
+.gent .del { appearance: none; background: none; border: 0; color: var(--muted); width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; }
+.gent .del svg { width: 16px; height: 16px; }
+.xeout { font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1.1; padding: 8px 2px; }
+.gtags, .gins, .gu, .gxe, .grp { margin-top: 4px; }
+.gchw { padding: 8px; }
+.gch { width: 100%; height: auto; display: block; }
+.gch text { fill: var(--muted); font-size: 9px; font-family: inherit; }
+.gch circle.ok { fill: #5fd08a; } .gch circle.lo { fill: #ff6b6b; } .gch circle.hi { fill: #f5a641; }
+.gtr { gap: 4px; }
+.grtxt { width: 100%; min-height: 180px; background: #111; color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: 12px/1.4 ui-monospace, monospace; }
+.dia-s { margin: 4px 0 2px; }
+.alt.myadd { border-style: dashed; margin-top: 6px; }
+.mxp, .mxe { flex-wrap: wrap; }
 .alt.back { grid-template-columns: 1fr; padding: 12px 14px; border-style: dashed; }
 /* body map */
 .bal-tabs { margin: 2px 0 4px; }
@@ -590,6 +620,7 @@ body.locked .cpop { display: none; }
       <button class="x" id="s-close" type="button" aria-label="Свернуть тренировку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <p class="muted small">Тапни на название, чтобы посмотреть технику. ★ — рекомендованный вариант на сегодня.</p>
+    <button type="button" class="btn ghost dia-s" id="s-dia" hidden>🩸 Записать сахар</button>
     <div class="stack" id="s-list"></div>
   </section>
 
@@ -638,6 +669,7 @@ body.locked .cpop { display: none; }
     </div>
     <button class="mp-link" id="f-mp" type="button"><b>Рационы питания</b><span>Готовое меню на 3 дня под твою цель и КБЖУ</span></button>
     <div class="card"><div class="row"><h3>Съедено</h3><span class="muted small" id="f-sum"></span></div><div class="entries" id="f-list"></div></div>
+    <div class="card stack dia" id="f-dia" hidden></div>
     <div class="stack">
       <span class="label">Скоро</span>
       <div class="soon-list"><div class="soon"><b>КБЖУ по фото еды</b><span class="tag">ИИ · скоро</span></div></div>
@@ -653,6 +685,7 @@ body.locked .cpop { display: none; }
     <div class="card switch"><div class="stack" style="gap:2px"><b>Тренер</b><span class="muted small">Подсказки по весам, разбор после тренировки, контроль пропусков</span></div><button type="button" id="p-coach" aria-label="Тренер" aria-pressed="true"></button></div>
     <div class="card switch"><div class="stack" style="gap:2px"><b>Режим «Без пощады» · 18+</b><span class="muted small">Тренер без цензуры: мат и жёсткие подколы. Включай, только если тебя таким не задеть.</span></div><button type="button" id="p-sv" aria-label="Без пощады" aria-pressed="false"></button></div>
     <div class="card switch"><div class="stack" style="gap:2px"><b>Напоминания в Telegram</b><span class="muted small">Только в 9:00 и в 20:00, не больше 2 сообщений в день: тренировки, пропуски, вес и итог недели</span></div><button type="button" id="p-rem" aria-label="Напоминания в Telegram" aria-pressed="false"></button></div>
+    <div class="card switch"><div class="stack" style="gap:2px"><b>Дневник сахара</b><span class="muted small">Для диабетиков: сахар, инсулин и углеводы в разделе «Питание», отчёт для врача. Данные хранятся только в твоём Telegram.</span></div><button type="button" id="p-dia" aria-label="Дневник сахара" aria-pressed="false"></button></div>
     <div class="card stack" style="gap:10px"><b translate="no">Язык · Мова · Language</b><div class="chips lang" id="p-lang" translate="no" role="group" aria-label="Language"><button type="button" class="chip" data-l="ru">Русский</button><button type="button" class="chip" data-l="uk">Українська</button><button type="button" class="chip" data-l="en">English</button></div></div>
     <div class="stack"><h2>Мои данные</h2><div class="stack" id="p-form"></div><button class="btn" id="p-save" type="button">Пересчитать КБЖУ</button></div>
     <details class="card" style="gap:0"><summary class="row" style="cursor:pointer;list-style:none"><b>Как определить процент жира</b><span class="muted">+</span></summary>
@@ -683,7 +716,7 @@ body.locked .cpop { display: none; }
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=e2af5136" data-v="edc3ed25"></script>
-<script src="app.js?v=f250d3341a"></script>
+<script src="i18n.js?v=e2af5136" data-v="e0c21dcf"></script>
+<script src="app.js?v=c262fbc68b"></script>
 </body>
 </html>
