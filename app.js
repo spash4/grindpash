@@ -1023,11 +1023,10 @@
   function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
   function certDraw(name) {
     var L = CERT_T[I18.lang] || CERT_T.ru, fem = S.prof && S.prof.sex === 'f', num = ACC && ACC.fn;
-    var lg = document.querySelector('svg.logo'), logoSrc = lg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(lg.outerHTML.replace(/fill="currentColor"/g, 'fill="#dcb768"')) : null;
     var sample = L.h + L.s + L.p + L.m + L.f + L.b + L.st_f + L.role + L.d + name + '0123456789№#@';
-    var fonts = ['700 60px "Playfair Display"', 'italic 700 60px "Playfair Display"', 'italic 500 30px "Cormorant Garamond"', '600 22px "Cormorant Garamond"'].map(function (f) { return document.fonts ? document.fonts.load(f, sample) : Promise.resolve(); });
-    return Promise.all([loadImg('cert/bg.webp'), loadImg('cert/seal.webp'), logoSrc ? loadImg(logoSrc).catch(function () { return null; }) : null].concat(fonts)).then(function (r) {
-      var bg = r[0], seal = r[1], logo = r[2], W = 1536, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var fonts = ['700 60px "Playfair Display"', 'italic 700 60px "Playfair Display"', 'italic 500 30px "Cormorant Garamond"', '600 22px "Cormorant Garamond"', '400 80px "Great Vibes"'].map(function (f) { return document.fonts ? document.fonts.load(f, sample) : Promise.resolve(); });
+    return Promise.all([loadImg('cert/bg.webp'), loadImg('cert/seal.webp')].concat(fonts)).then(function (r) {
+      var bg = r[0], seal = r[1], W = 1536, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
       var x = c.getContext('2d'); x.drawImage(bg, 0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
       function goldV(y0, y1) { var g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#fbe7ad'); g.addColorStop(.5, '#dcb15a'); g.addColorStop(1, '#a9792a'); return g; }
       function fit(t, font, size, maxW) { do { x.font = font.replace('#', size); size -= 2; } while (x.measureText(t).width > maxW && size > 12); }
@@ -1051,8 +1050,14 @@
       var st = (fem ? L.st_f : L.st) + (num ? ' ' + L.n + num : '');
       x.fillStyle = goldV(632, 680); spacedFit(st, '700 #px "Playfair Display"', 48, 6, 900, W / 2, 674);
       x.fillStyle = 'rgba(240,232,214,.62)'; fit(L.b, 'italic 500 #px "Cormorant Garamond"', 25, 760); x.fillText(L.b, W / 2, 718);
-      /* «подпись» — логотип GrindPash золотом над линией бланка (x 240–592, y ~836) */
-      if (logo) { var lw = 290, lh = lw * 200 / 977.24; x.drawImage(logo, 416 - lw / 2, 818 - lh, lw, lh); }
+      /* подпись GrindPash: каллиграфия + росчерк */
+      x.save(); x.translate(408, 812); x.rotate(-0.07);
+      x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 6;
+      x.fillStyle = goldV(-60, 10); x.font = '400 82px "Great Vibes"'; x.fillText('GrindPash', 0, 0);
+      var sw2 = x.measureText('GrindPash').width;
+      x.strokeStyle = goldV(-10, 20); x.lineWidth = 2.2; x.lineCap = 'round'; x.beginPath();
+      x.moveTo(-sw2 / 2 + 70, 22); x.bezierCurveTo(-sw2 / 6, 34, sw2 / 3, 26, sw2 / 2 + 22, 10); x.quadraticCurveTo(sw2 / 2 + 36, 2, sw2 / 2 + 30, -6);
+      x.stroke(); x.restore();
       x.fillStyle = 'rgba(214,181,107,.85)'; x.font = '600 18px "Cormorant Garamond"'; spaced(L.role, 416, 866, 4);
       x.fillStyle = 'rgba(214,181,107,.85)'; x.font = '600 18px "Cormorant Garamond"'; spaced(L.d, W / 2 + 40, 866, 4);
       /* печать — внизу справа, чуть повёрнута */
