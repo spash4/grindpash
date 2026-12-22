@@ -1090,20 +1090,61 @@
           .catch(function () { var pv = b.querySelector('#ce-pv'); if (pv) pv.innerHTML = '<p class="muted small center">' + t1('Не получилось нарисовать сертификат. Попробуй ещё раз.') + '</p>'; });
       }
       draw();
-      b.querySelector('#ce-send').addEventListener('click', function () {
-        var bt = this; if (!cv) return; if (!inTg || !tg.initData) { toast(t1('Открой ферму через Telegram')); return; }
-        bt.disabled = true; bt.textContent = t1('Отправляю…'); haptic();
-        fetch(API + '/cert', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData, img: cv.toDataURL('image/jpeg', .92), l: I18.lang }) })
-          .then(function (r) { return r.json().catch(function () { return {}; }); })
-          .then(function (j) {
-            bt.disabled = false; bt.textContent = t1('Прислать в Telegram');
-            if (j && j.ok) { haptic('ok'); toast(t1('Готово! Сертификат в чате с ботом 🐂')); try { localStorage.setItem('gp-cert', '1'); } catch (e) {} }
-            else if (j && j.error === 'often') toast(t1('Уже отправил — проверь чат с ботом'));
-            else if (j && j.error === 'send') toast(t1('Бот не может тебе написать. Открой @GrindPashBot и нажми «Старт».'));
-            else toast(t1('Не получилось отправить. Попробуй позже.'));
-          }).catch(function () { bt.disabled = false; bt.textContent = t1('Прислать в Telegram'); toast(t1('Нет связи с сервером. Попробуй позже.')); });
-      });
+      b.querySelector('#ce-send').addEventListener('click', function () { certSend(cv, this); });
     });
+  }
+
+  function certSend(cv, bt) {
+    if (!cv) return; if (!inTg || !tg.initData) { toast(t1('Открой ферму через Telegram')); return; }
+    var lbl = bt.textContent; bt.disabled = true; bt.textContent = t1('Отправляю…'); haptic();
+    fetch(API + '/cert', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData, img: cv.toDataURL('image/jpeg', .92), l: I18.lang }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) {
+        bt.disabled = false; bt.textContent = lbl;
+        if (j && j.ok) { haptic('ok'); toast(t1('Готово! Сертификат в чате с ботом 🐂')); try { localStorage.setItem('gp-cert', '1'); } catch (e) {} }
+        else if (j && j.error === 'often') toast(t1('Уже отправил — проверь чат с ботом'));
+        else if (j && j.error === 'send') toast(t1('Бот не может тебе написать. Открой @GrindPashBot и нажми «Старт».'));
+        else toast(t1('Не получилось отправить. Попробуй позже.'));
+      }).catch(function () { bt.disabled = false; bt.textContent = lbl; toast(t1('Нет связи с сервером. Попробуй позже.')); });
+  }
+  /* первое открытие сертификата: письмо с фермы — конверт с восковой печатью, печать ломается, сертификат выезжает и светится */
+  function certOpen() { var r = ''; try { r = localStorage.getItem('gp-crev') || ''; } catch (e) {} if (r) certSheet(); else certReveal(); }
+  function certReveal() {
+    try { localStorage.setItem('gp-crev', '1'); } catch (e) {}
+    if (!$('sheet-bg').hidden) closeSheet(true);
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var num = ACC && ACC.fn, fem = S.prof && S.prof.sex === 'f';
+    var o = document.createElement('div'); o.className = 'cfx'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', t1('Сертификат основателя'));
+    var dust = ''; for (var i = 0; i < 26; i++) dust += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (3 + Math.random() * 4).toFixed(2) + 's;--w:' + (Math.random() * 4).toFixed(2) + 's;--s:' + (2 + Math.random() * 3).toFixed(1) + 'px"></i>';
+    o.innerHTML = '<div class="cfx-dust" aria-hidden="true">' + dust + '</div>' +
+      '<div class="cfx-top"><span class="cfx-k">' + t1('Ферма GrindPash') + '</span><b class="cfx-t">' + t1('Тебе письмо с фермы') + '</b></div>' +
+      '<div class="cfx-stage"><div class="cfx-back"></div><img class="cfx-cert" alt=""><div class="cfx-front"></div><div class="cfx-flap"></div><button type="button" class="cfx-seal" aria-label="' + esc(t1('Открыть письмо')) + '"><img src="cert/seal.webp" alt=""></button></div>' +
+      '<p class="cfx-hint">' + t1('Нажми на печать') + '</p>' +
+      '<div class="cfx-end"><b class="cfx-h">' + (fem ? t1('Ты — Основательница фермы') : t1('Ты — Основатель фермы')) + (num ? ' <span>' + (I18.lang === 'en' ? '#' : '№') + num + '</span>' : '') + '</b>' +
+      '<button class="btn gold" type="button" id="cfx-send">' + t1('Прислать в Telegram') + '</button><button class="btn ghost" type="button" id="cfx-x">' + t1('Закрыть') + '</button></div>';
+    document.body.appendChild(o); document.body.style.overflow = 'hidden';
+    var cv = null, ready = certDraw(certName()).then(function (c) { cv = c; o.querySelector('.cfx-cert').src = c.toDataURL('image/jpeg', .9); return c; });
+    requestAnimationFrame(function () { o.classList.add('on'); });
+    var opened = false;
+    function close() { o.classList.remove('on'); document.body.style.overflow = ''; setTimeout(function () { o.remove(); }, 500); }
+    function open() {
+      if (opened) return; opened = true; haptic('heavy');
+      ready.then(function () {
+        o.classList.add('open'); haptic('ok');
+        var cert = o.querySelector('.cfx-cert'), stage = o.querySelector('.cfx-stage');
+        setTimeout(function () {
+          var r = cert.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+          var fw = Math.min(vw * .94, 640), sc = fw / r.width, dx = vw / 2 - (r.left + r.width / 2), dy = vh * .42 - (r.top + r.height / 2);
+          o.classList.add('out');
+          var a = cert.animate([{ transform: 'translateY(-58%)' }, { transform: 'translate(' + dx + 'px,' + dy + 'px) translateY(-58%) scale(' + sc + ')' }], { duration: reduce ? 1 : 1100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+          a.onfinish = function () { o.classList.add('done'); };
+        }, reduce ? 0 : 1500);
+      }).catch(function () { close(); certSheet(); });
+    }
+    o.querySelector('.cfx-seal').addEventListener('click', open);
+    o.querySelector('.cfx-stage').addEventListener('click', open);
+    o.querySelector('#cfx-x').addEventListener('click', function () { haptic(); close(); });
+    o.querySelector('#cfx-send').addEventListener('click', function () { certSend(cv, this); });
   }
 
   function isFounder() { return !!(ACC && ACC.st === 'founder'); }
@@ -1113,10 +1154,10 @@
     if (!$('sheet-bg').hidden || cur === 'onb') { if ((tries || 0) < 30) setTimeout(function () { founderCongrats((tries || 0) + 1); }, 2000); return; }
     try { localStorage.setItem('gp-fnd', '1'); localStorage.setItem('gp-cpop', '1'); } catch (e) {}
     haptic('ok');
-    if (seen) { certSheet(); return; } /* поздравление уже видел — показываем готовый сертификат */
+    if (seen) { certOpen(); return; } /* поздравление уже видел — показываем готовый сертификат */
     openSheet('Ферма GrindPash', '🎉 Поздравляем!', '<img class="fc-coin" src="home/coin.webp" alt=""><h2 class="center" style="margin:0 0 8px">' + t1('Ты — Основатель фермы') + '</h2><p class="muted center">' + t1('Ты успел до закрытия ворот. Всё в приложении — программы, тренер, питание и всё, что появится потом, — для тебя навсегда бесплатно.') + '</p><p class="muted center">' + t1('Ничего делать не нужно: статус уже закреплён за твоим Telegram. Его видно в профиле.') + '</p><button class="btn gold" type="button" id="fc-cert">📜 ' + t1('Получить сертификат основателя') + '</button><button class="btn ghost" type="button" id="fc-share">' + t1('Позвать друга 🐂') + '</button><button class="btn ghost" type="button" id="fc-ok">' + t1('Отлично, погнали') + '</button>', function (b) {
       b.querySelector('#fc-ok').onclick = function () { closeSheet(true); };
-      b.querySelector('#fc-cert').onclick = function () { haptic(); certSheet(); };
+      b.querySelector('#fc-cert').onclick = function () { haptic(); closeSheet(true); certOpen(); };
       b.querySelector('#fc-share').onclick = function () {
         var u = 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/GrindPashBot/ferma') + '&text=' + encodeURIComponent(t1('Заходи на ферму GrindPash, пока бесплатно — потом ворота закроются 🐂'));
         openLink(u);
@@ -1189,7 +1230,7 @@
     else if (s === 'open') h = '<div class="acc-b gold">🐂</div><div class="stack" style="gap:2px"><b>' + t1('Ты внутри до закрытия ворот') + '</b><span class="muted small">' + t1('Значит, станешь Основателем: всё навсегда бесплатно.') + '</span></div>';
     else h = '<div class="acc-b">🔒</div><div class="stack" style="gap:2px"><b>' + t1('Доступ закрыт') + '</b></div><button class="btn sm" type="button" id="acc-pro">PRO</button>';
     el.innerHTML = '<div class="row acc-row">' + h + '</div>' + (s === 'founder' ? '<button class="btn gold" type="button" id="acc-cert">📜 ' + t1('Мой сертификат основателя') + '</button>' : '') + '<button class="btn ghost" type="button" id="acc-don">' + t1('Покормить быка 🌾') + '</button>';
-    var cb = $('acc-cert'); if (cb) cb.onclick = function () { haptic(); certSheet(); };
+    var cb = $('acc-cert'); if (cb) cb.onclick = function () { haptic(); certOpen(); };
     var b = $('acc-pro'); if (b) b.onclick = proSheet;
     $('acc-don').onclick = function () { openLink(TRIB_DON); };
   }

@@ -166,6 +166,48 @@ body.locked .cpop { display: none; }
 .btn.gold { background: linear-gradient(180deg, #f3d48a, #c99a3c); color: #1a1408; border: 0; }
 .cert-pv { border-radius: 10px; overflow: hidden; background: #111; min-height: 120px; display: grid; place-items: center; margin-bottom: 10px; }
 .cert-pv img { width: 100%; display: block; }
+/* письмо с сертификатом */
+.cfx { position: fixed; inset: 0; z-index: 300; background: radial-gradient(120% 80% at 50% 45%, rgba(214,169,72,.16), transparent 55%), #050403; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; opacity: 0; transition: opacity .7s ease; overflow: hidden; padding: 24px 16px; }
+.cfx.on { opacity: 1; }
+.cfx-top { text-align: center; display: flex; flex-direction: column; gap: 6px; transition: opacity .6s, transform .6s; }
+.cfx-k { font: 600 11px/1 var(--body); letter-spacing: .32em; text-transform: uppercase; color: #b89a5a; }
+.cfx-t { font: 700 26px/1.15 "Playfair Display", var(--wide); color: #f3dfaa; letter-spacing: .02em; text-shadow: 0 0 24px rgba(236,190,96,.35); }
+.cfx-stage { position: relative; width: min(80vw, 340px); aspect-ratio: 3 / 2; perspective: 900px; cursor: pointer; animation: cfxIn 1.2s cubic-bezier(.2,.8,.2,1) both, cfxFloat 4s ease-in-out 1.2s infinite; }
+.cfx-back, .cfx-front, .cfx-flap { position: absolute; inset: 0; border-radius: 6px; }
+.cfx-back { background: linear-gradient(160deg, #1a1611, #0c0a08); box-shadow: 0 30px 80px rgba(0,0,0,.8), 0 0 0 1px rgba(214,169,72,.45); }
+.cfx-front { z-index: 3; background: linear-gradient(170deg, #1e1913, #110e0a); clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%); box-shadow: inset 0 0 0 1px rgba(214,169,72,.35); }
+.cfx-front::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,220,150,.08), transparent); }
+.cfx-flap { z-index: 4; background: linear-gradient(180deg, #241d15, #15110c); clip-path: polygon(0 0, 100% 0, 50% 56%); transform-origin: 50% 0; transition: transform .9s cubic-bezier(.5,0,.3,1), z-index 0s .45s; }
+.cfx-flap::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(214,169,72,.25), transparent 30%); }
+.cfx-seal { position: absolute; z-index: 5; left: 50%; top: 56%; width: 30%; transform: translate(-50%, -50%); background: none; border: 0; padding: 0; cursor: pointer; animation: cfxPulse 2.2s ease-in-out infinite; transition: transform .5s ease, opacity .5s ease; }
+.cfx-seal img { width: 100%; display: block; }
+.cfx-cert { position: absolute; z-index: 2; left: 4%; top: 6%; width: 92%; border-radius: 3px; box-shadow: 0 10px 40px rgba(0,0,0,.7); transform-origin: 50% 50%; }
+.cfx-hint { font: 500 13px var(--body); color: #a99268; letter-spacing: .08em; animation: cfxBlink 2s ease-in-out infinite; transition: opacity .4s; }
+.cfx-dust { position: absolute; inset: 0; pointer-events: none; }
+.cfx-dust i { position: absolute; bottom: -10px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #f1cf7e; box-shadow: 0 0 8px #e9b95a; opacity: 0; animation: cfxDust var(--d) linear var(--w) infinite; }
+.cfx.open .cfx-seal { transform: translate(-50%, -50%) scale(1.5); opacity: 0; animation: none; }
+.cfx.open .cfx-flap { transform: rotateX(180deg); z-index: 1; }
+.cfx.open .cfx-cert { animation: cfxRise 1s cubic-bezier(.2,.8,.2,1) .7s forwards; }
+.cfx.open .cfx-hint { opacity: 0; animation: none; }
+.cfx.out .cfx-back, .cfx.out .cfx-front, .cfx.out .cfx-flap { transition: opacity .8s ease, transform .9s ease; opacity: 0; transform: translateY(40px); }
+.cfx.out .cfx-top { opacity: 0; transform: translateY(-20px); }
+.cfx.out .cfx-stage { animation: none; }
+.cfx.done .cfx-cert { box-shadow: 0 0 0 1px rgba(214,169,72,.5), 0 0 60px rgba(236,190,96,.35), 0 20px 60px rgba(0,0,0,.8); }
+.cfx-end { position: absolute; left: 16px; right: 16px; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; align-items: stretch; opacity: 0; transform: translateY(20px); transition: opacity .8s ease .2s, transform .8s ease .2s; pointer-events: none; max-width: 480px; margin: 0 auto; }
+.cfx.done .cfx-end { opacity: 1; transform: none; pointer-events: auto; }
+.cfx-h { text-align: center; font: 700 22px/1.2 "Playfair Display", var(--wide); color: #f6e6b8; margin-bottom: 6px; text-shadow: 0 0 24px rgba(236,190,96,.4); }
+.cfx-h span { color: #e2bd62; }
+.cfx-stage::after { content: ''; position: absolute; inset: -40% -60%; z-index: 6; pointer-events: none; background: linear-gradient(105deg, transparent 42%, rgba(255,236,190,.0) 46%, rgba(255,236,190,.35) 50%, rgba(255,236,190,0) 54%, transparent 58%); transform: translateX(-60%); opacity: 0; }
+.cfx.done .cfx-stage::after { animation: cfxShine 1.6s ease .1s 1; }
+@keyframes cfxIn { from { opacity: 0; transform: translateY(40px) scale(.9) rotate(-2deg); } to { opacity: 1; transform: none; } }
+@keyframes cfxFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes cfxPulse { 0%, 100% { filter: drop-shadow(0 0 6px rgba(200,40,40,.4)); transform: translate(-50%, -50%) scale(1); } 50% { filter: drop-shadow(0 0 22px rgba(255,190,90,.75)); transform: translate(-50%, -50%) scale(1.06); } }
+@keyframes cfxBlink { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@keyframes cfxRise { to { transform: translateY(-58%); } }
+@keyframes cfxDust { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: .9; } 100% { opacity: 0; transform: translateY(-110vh) translateX(20px); } }
+@keyframes cfxShine { from { transform: translateX(-60%); opacity: 1; } to { transform: translateX(60%); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cfx *, .cfx { animation: none !important; transition: none !important; } }
+
 .gate.trial .g-c { font-size: 26px; }
 .fsteps { gap: 10px; }
 .fsteps .row { align-items: center; gap: 8px; }
@@ -733,7 +775,7 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=e2af5136" data-v="f9358241"></script>
-<script src="app.js?v=616c483297"></script>
+<script src="i18n.js?v=e2af5136" data-v="a7c307dc"></script>
+<script src="app.js?v=dea11a9567"></script>
 </body>
 </html>
