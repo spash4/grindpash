@@ -1010,62 +1010,69 @@
    * Бланк cert/bg.webp (1536×1024) + печать cert/seal.webp, текст рисуется кодом на языке интерфейса.
    * Номер основателя приходит с сервера (/me → fn). Бот присылает файл через /cert (сервер проверяет статус). */
   var CERT_T = {
-    ru: { h: 'СЕРТИФИКАТ', s: 'ОСНОВАТЕЛЯ ФЕРМЫ GRINDPASH', p: 'Настоящим подтверждается, что', m: 'вошёл на ферму до закрытия ворот и навсегда получает статус', f: 'вошла на ферму до закрытия ворот и навсегда получает статус', st: 'ОСНОВАТЕЛЬ', st_f: 'ОСНОВАТЕЛЬНИЦА', n: '№', b: 'Все функции приложения — бесплатно и навсегда, включая будущие.', sig: 'Сергей Пашегоров', role: 'Хозяин фермы GrindPash', d: 'Ворота закрыты 24.12.2026' },
-    uk: { h: 'СЕРТИФІКАТ', s: 'ЗАСНОВНИКА ФЕРМИ GRINDPASH', p: 'Цим підтверджується, що', m: 'увійшов на ферму до закриття воріт і назавжди отримує статус', f: 'увійшла на ферму до закриття воріт і назавжди отримує статус', st: 'ЗАСНОВНИК', st_f: 'ЗАСНОВНИЦЯ', n: '№', b: 'Усі функції застосунку — безкоштовно й назавжди, включно з майбутніми.', sig: 'Сергій Пашегоров', role: 'Господар ферми GrindPash', d: 'Ворота зачинено 24.12.2026' },
-    en: { h: 'CERTIFICATE', s: 'GRINDPASH FARM FOUNDER', p: 'This certifies that', m: 'joined the farm before the gates closed and forever holds the status of', f: 'joined the farm before the gates closed and forever holds the status of', st: 'FOUNDER', st_f: 'FOUNDER', n: '#', b: 'Every feature of the app — free forever, including future ones.', sig: 'Serhii Pashehorov', role: 'Owner of GrindPash Farm', d: 'Gates closed on December 24, 2026' }
+    ru: { h: 'СЕРТИФИКАТ', s: 'ОСНОВАТЕЛЯ ФЕРМЫ GRINDPASH', p: 'Настоящим подтверждается, что', m: 'вошёл на ферму до закрытия ворот и навсегда получает статус', f: 'вошла на ферму до закрытия ворот и навсегда получает статус', st: 'ОСНОВАТЕЛЬ', st_f: 'ОСНОВАТЕЛЬНИЦА', n: '№', b: 'Все функции приложения — бесплатно и навсегда, включая будущие', role: 'ХОЗЯИН ФЕРМЫ', d: 'ВОРОТА ЗАКРЫТЫ 24.12.2026' },
+    uk: { h: 'СЕРТИФІКАТ', s: 'ЗАСНОВНИКА ФЕРМИ GRINDPASH', p: 'Цим підтверджується, що', m: 'увійшов на ферму до закриття воріт і назавжди отримує статус', f: 'увійшла на ферму до закриття воріт і назавжди отримує статус', st: 'ЗАСНОВНИК', st_f: 'ЗАСНОВНИЦЯ', n: '№', b: 'Усі функції застосунку — безкоштовно й назавжди, включно з майбутніми', role: 'ГОСПОДАР ФЕРМИ', d: 'ВОРОТА ЗАЧИНЕНО 24.12.2026' },
+    en: { h: 'CERTIFICATE', s: 'GRINDPASH FARM FOUNDER', p: 'This certifies that', m: 'joined the farm before the gates closed and forever holds the status of', f: 'joined the farm before the gates closed and forever holds the status of', st: 'FOUNDER', st_f: 'FOUNDER', n: '#', b: 'Every feature of the app — free forever, including future ones', role: 'FARM OWNER', d: 'GATES CLOSED · DEC 24, 2026' }
   };
+  /* имя на сертификате — ник в Telegram (@username), если его нет — имя */
   function certName() {
-    var v = ''; try { v = localStorage.getItem('gp-cname') || ''; } catch (e) {}
-    if (v) return v;
+    if (user && user.username) return '@' + user.username;
     var n = user ? [user.first_name, user.last_name].filter(Boolean).join(' ') : '';
     return (n || (S.prof && S.prof.name) || '').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').trim() || t1('Атлет');
   }
   function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
   function certDraw(name) {
     var L = CERT_T[I18.lang] || CERT_T.ru, fem = S.prof && S.prof.sex === 'f', num = ACC && ACC.fn;
-    var fonts = ['800 60px Unbounded', '700 30px Unbounded', '400 24px "Golos Text"', '600 24px "Golos Text"', '400 60px "Marck Script"'].map(function (f) { return document.fonts ? document.fonts.load(f, L.h + L.p + name + L.sig + '0123456789№#') : Promise.resolve(); });
-    return Promise.all([loadImg('cert/bg.webp'), loadImg('cert/seal.webp')].concat(fonts)).then(function (r) {
-      var bg = r[0], seal = r[1], W = 1536, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var lg = document.querySelector('svg.logo'), logoSrc = lg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(lg.outerHTML.replace(/fill="currentColor"/g, 'fill="#dcb768"')) : null;
+    var sample = L.h + L.s + L.p + L.m + L.f + L.b + L.st_f + L.role + L.d + name + '0123456789№#@';
+    var fonts = ['700 60px "Playfair Display"', 'italic 700 60px "Playfair Display"', 'italic 500 30px "Cormorant Garamond"', '600 22px "Cormorant Garamond"'].map(function (f) { return document.fonts ? document.fonts.load(f, sample) : Promise.resolve(); });
+    return Promise.all([loadImg('cert/bg.webp'), loadImg('cert/seal.webp'), logoSrc ? loadImg(logoSrc).catch(function () { return null; }) : null].concat(fonts)).then(function (r) {
+      var bg = r[0], seal = r[1], logo = r[2], W = 1536, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
       var x = c.getContext('2d'); x.drawImage(bg, 0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-      var gold = x.createLinearGradient(0, 230, 0, 300); gold.addColorStop(0, '#f8e3a3'); gold.addColorStop(.55, '#d6a948'); gold.addColorStop(1, '#a87a26');
+      function goldV(y0, y1) { var g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#fbe7ad'); g.addColorStop(.5, '#dcb15a'); g.addColorStop(1, '#a9792a'); return g; }
       function fit(t, font, size, maxW) { do { x.font = font.replace('#', size); size -= 2; } while (x.measureText(t).width > maxW && size > 12); }
-      function spaced(t, cx, y, sp) { var w = 0, i; for (i = 0; i < t.length; i++) w += x.measureText(t[i]).width + (i ? sp : 0); var px = cx - w / 2; x.textAlign = 'left'; for (i = 0; i < t.length; i++) { x.fillText(t[i], px, y); px += x.measureText(t[i]).width + sp; } x.textAlign = 'center'; }
-      x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 8;
-      x.fillStyle = gold; fit(L.h, '800 #px Unbounded', 66, 900); spaced(L.h, W / 2, 308, 10);
-      x.fillStyle = '#d9b86a'; x.font = '600 22px "Golos Text"'; spaced(L.s, W / 2, 350, 6);
-      x.fillStyle = 'rgba(235,228,214,.75)'; x.font = '400 25px "Golos Text"'; x.fillText(L.p, W / 2, 418);
-      x.fillStyle = '#ffffff'; fit(name, '800 #px Unbounded', 64, 1040); x.fillText(name, W / 2, 498);
-      var lg = x.createLinearGradient(W / 2 - 330, 0, W / 2 + 330, 0); lg.addColorStop(0, 'rgba(214,169,72,0)'); lg.addColorStop(.5, 'rgba(214,169,72,.9)'); lg.addColorStop(1, 'rgba(214,169,72,0)');
-      x.shadowBlur = 0; x.fillStyle = lg; x.fillRect(W / 2 - 330, 524, 660, 2); x.shadowBlur = 8;
-      x.fillStyle = 'rgba(235,228,214,.8)'; fit(fem ? L.f : L.m, '400 #px "Golos Text"', 25, 1060); x.fillText(fem ? L.f : L.m, W / 2, 574);
+      function spaced(t, cx, y, sp) { var w = 0, i; for (i = 0; i < t.length; i++) w += x.measureText(t[i]).width + (i ? sp : 0); var px = cx - w / 2; x.textAlign = 'left'; for (i = 0; i < t.length; i++) { x.fillText(t[i], px, y); px += x.measureText(t[i]).width + sp; } x.textAlign = 'center'; return w; }
+      function spacedFit(t, font, size, sp, maxW, cx, y) { var w; do { x.font = font.replace('#', size); w = 0; for (var i = 0; i < t.length; i++) w += x.measureText(t[i]).width + (i ? sp : 0); size -= 2; } while (w > maxW && size > 12); spaced(t, cx, y, sp); }
+      /* штанга-разделитель: золотые линии и гриф с блинами */
+      function barbell(cx, y) {
+        var lgr = x.createLinearGradient(cx - 360, 0, cx + 360, 0); lgr.addColorStop(0, 'rgba(220,177,90,0)'); lgr.addColorStop(.5, 'rgba(220,177,90,.9)'); lgr.addColorStop(1, 'rgba(220,177,90,0)');
+        x.fillStyle = lgr; x.fillRect(cx - 360, y - 1, 280, 2); x.fillRect(cx + 80, y - 1, 280, 2);
+        x.fillStyle = goldV(y - 18, y + 18);
+        x.fillRect(cx - 62, y - 2, 124, 4);
+        [[-52, 10, 30], [-41, 7, 22], [-33, 5, 12], [42, 10, 30], [34, 7, 22], [28, 5, 12]].forEach(function (p) { x.beginPath(); if (x.roundRect) x.roundRect(cx + p[0], y - p[2] / 2, p[1], p[2], 2); else x.rect(cx + p[0], y - p[2] / 2, p[1], p[2]); x.fill(); });
+      }
+      x.shadowColor = 'rgba(0,0,0,.65)'; x.shadowBlur = 10;
+      x.fillStyle = goldV(285, 340); spacedFit(L.h, '700 #px "Playfair Display"', 64, 14, 860, W / 2, 338);
+      x.fillStyle = '#d6b56b'; spacedFit(L.s, '600 #px "Cormorant Garamond"', 24, 7, 760, W / 2, 380);
+      x.fillStyle = 'rgba(240,232,214,.82)'; x.font = 'italic 500 31px "Cormorant Garamond"'; x.fillText(L.p, W / 2, 438);
+      x.fillStyle = '#ffffff'; fit(name, 'italic 700 #px "Playfair Display"', 70, 980); x.fillText(name, W / 2, 516);
+      x.shadowBlur = 0; barbell(W / 2, 552); x.shadowBlur = 10;
+      x.fillStyle = 'rgba(240,232,214,.82)'; fit(fem ? L.f : L.m, 'italic 500 #px "Cormorant Garamond"', 30, 1040); x.fillText(fem ? L.f : L.m, W / 2, 604);
       var st = (fem ? L.st_f : L.st) + (num ? ' ' + L.n + num : '');
-      var g2 = x.createLinearGradient(0, 612, 0, 662); g2.addColorStop(0, '#f8e3a3'); g2.addColorStop(.55, '#d6a948'); g2.addColorStop(1, '#a87a26');
-      x.fillStyle = g2; fit(st, '800 #px Unbounded', 46, 1000); x.fillText(st, W / 2, 652);
-      x.fillStyle = 'rgba(235,228,214,.6)'; fit(L.b, '400 #px "Golos Text"', 21, 1000); x.fillText(L.b, W / 2, 700);
-      /* подпись над линией бланка (x 240–592, y ~836) */
-      x.fillStyle = '#e8c878'; x.font = '400 54px "Marck Script"'; x.save(); x.translate(416, 826); x.rotate(-0.05); x.fillText(L.sig, 0, 0); x.restore();
-      x.fillStyle = 'rgba(235,228,214,.65)'; x.font = '400 19px "Golos Text"'; x.fillText(L.role, 416, 868);
-      x.fillStyle = 'rgba(217,184,106,.85)'; x.font = '600 19px "Golos Text"'; x.fillText(L.d, W / 2, 868);
+      x.fillStyle = goldV(632, 680); spacedFit(st, '700 #px "Playfair Display"', 48, 6, 900, W / 2, 674);
+      x.fillStyle = 'rgba(240,232,214,.62)'; fit(L.b, 'italic 500 #px "Cormorant Garamond"', 25, 760); x.fillText(L.b, W / 2, 718);
+      /* «подпись» — логотип GrindPash золотом над линией бланка (x 240–592, y ~836) */
+      if (logo) { var lw = 290, lh = lw * 200 / 977.24; x.drawImage(logo, 416 - lw / 2, 818 - lh, lw, lh); }
+      x.fillStyle = 'rgba(214,181,107,.85)'; x.font = '600 18px "Cormorant Garamond"'; spaced(L.role, 416, 866, 4);
+      x.fillStyle = 'rgba(214,181,107,.85)'; x.font = '600 18px "Cormorant Garamond"'; spaced(L.d, W / 2 + 40, 866, 4);
       /* печать — внизу справа, чуть повёрнута */
       x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 18; x.shadowOffsetY = 6;
-      x.save(); x.translate(1262, 838); x.rotate(-0.12); var sw = 270, sh = sw * seal.height / seal.width; x.drawImage(seal, -sw / 2, -sh / 2, sw, sh); x.restore();
+      x.save(); x.translate(1292, 852); x.rotate(-0.12); var sw = 250, sh = sw * seal.height / seal.width; x.drawImage(seal, -sw / 2, -sh / 2, sw, sh); x.restore();
       return c;
     });
   }
   function certSheet() {
     var name = certName();
     openSheet(t1('Основатель фермы'), t1('Твой сертификат'), '<div class="cert-pv" id="ce-pv"><p class="muted small center">' + t1('Рисую сертификат…') + '</p></div>' +
-      '<div class="field"><label for="ce-n">' + t1('Имя на сертификате') + '</label><div class="tinput"><input id="ce-n" maxlength="40" value="' + esc(name) + '"></div></div>' +
+      
       '<button class="btn" type="button" id="ce-send">' + t1('Прислать в Telegram') + '</button>' +
       '<p class="muted small center">' + t1('Бот пришлёт сертификат файлом в хорошем качестве — его можно сохранить или переслать.') + '</p>', function (b) {
-      var cv = null, inp = b.querySelector('#ce-n'), tmr;
+      var cv = null;
       function draw() {
-        var n = inp.value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim() || certName();
-        certDraw(n).then(function (c) { cv = c; var pv = b.querySelector('#ce-pv'); if (!pv) return; pv.innerHTML = ''; var im = new Image(); im.alt = t1('Сертификат основателя'); im.src = c.toDataURL('image/jpeg', .8); pv.appendChild(im); })
+        certDraw(name).then(function (c) { cv = c; var pv = b.querySelector('#ce-pv'); if (!pv) return; pv.innerHTML = ''; var im = new Image(); im.alt = t1('Сертификат основателя'); im.src = c.toDataURL('image/jpeg', .8); pv.appendChild(im); })
           .catch(function () { var pv = b.querySelector('#ce-pv'); if (pv) pv.innerHTML = '<p class="muted small center">' + t1('Не получилось нарисовать сертификат. Попробуй ещё раз.') + '</p>'; });
       }
       draw();
-      inp.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(function () { try { localStorage.setItem('gp-cname', inp.value.trim()); } catch (e) {} draw(); }, 500); });
       b.querySelector('#ce-send').addEventListener('click', function () {
         var bt = this; if (!cv) return; if (!inTg || !tg.initData) { toast(t1('Открой ферму через Telegram')); return; }
         bt.disabled = true; bt.textContent = t1('Отправляю…'); haptic();
