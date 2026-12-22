@@ -1037,8 +1037,15 @@
         var lgr = x.createLinearGradient(cx - 360, 0, cx + 360, 0); lgr.addColorStop(0, 'rgba(220,177,90,0)'); lgr.addColorStop(.5, 'rgba(220,177,90,.9)'); lgr.addColorStop(1, 'rgba(220,177,90,0)');
         x.fillStyle = lgr; x.fillRect(cx - 360, y - 1, 280, 2); x.fillRect(cx + 80, y - 1, 280, 2);
         x.fillStyle = goldV(y - 18, y + 18);
-        x.fillRect(cx - 62, y - 2, 124, 4);
-        [[-52, 10, 30], [-41, 7, 22], [-33, 5, 12], [42, 10, 30], [34, 7, 22], [28, 5, 12]].forEach(function (p) { x.beginPath(); if (x.roundRect) x.roundRect(cx + p[0], y - p[2] / 2, p[1], p[2], 2); else x.rect(cx + p[0], y - p[2] / 2, p[1], p[2]); x.fill(); });
+        x.fillRect(cx - 76, y - 2, 152, 4);
+        /* блины: у замка самый большой, дальше меньше — как на настоящей штанге */
+        var P = [[38, 4, 10], [43, 10, 34], [55, 7, 25], [64, 5, 16]];
+        P.forEach(function (p) { [-1, 1].forEach(function (sd) { var px = sd > 0 ? cx + p[0] : cx - p[0] - p[1]; x.beginPath(); if (x.roundRect) x.roundRect(px, y - p[2] / 2, p[1], p[2], 1.5); else x.rect(px, y - p[2] / 2, p[1], p[2]); x.fill(); }); });
+      }
+      /* маленькая гантель */
+      function dumbbell(cx, y) {
+        x.fillStyle = goldV(y - 14, y + 14); x.fillRect(cx - 19, y - 2, 38, 4);
+        [[11, 7, 26], [18, 5, 17]].forEach(function (p) { [-1, 1].forEach(function (sd) { var px = sd > 0 ? cx + p[0] : cx - p[0] - p[1]; x.beginPath(); if (x.roundRect) x.roundRect(px, y - p[2] / 2, p[1], p[2], 1.5); else x.rect(px, y - p[2] / 2, p[1], p[2]); x.fill(); }); });
       }
       x.shadowColor = 'rgba(0,0,0,.65)'; x.shadowBlur = 10;
       x.fillStyle = goldV(285, 340); spacedFit(L.h, '700 #px "Playfair Display"', 64, 14, 860, W / 2, 338);
@@ -1048,7 +1055,9 @@
       x.shadowBlur = 0; barbell(W / 2, 552); x.shadowBlur = 10;
       x.fillStyle = 'rgba(240,232,214,.82)'; fit(fem ? L.f : L.m, 'italic 500 #px "Cormorant Garamond"', 30, 1040); x.fillText(fem ? L.f : L.m, W / 2, 604);
       var st = (fem ? L.st_f : L.st) + (num ? ' ' + L.n + num : '');
-      x.fillStyle = goldV(632, 680); spacedFit(st, '700 #px "Playfair Display"', 48, 6, 900, W / 2, 674);
+      x.fillStyle = goldV(632, 680); spacedFit(st, '700 #px "Playfair Display"', 48, 6, 860, W / 2, 674);
+      var stw = 0; for (var si = 0; si < st.length; si++) stw += x.measureText(st[si]).width + (si ? 6 : 0);
+      x.shadowBlur = 0; dumbbell(W / 2 - stw / 2 - 56, 658); dumbbell(W / 2 + stw / 2 + 56, 658); x.shadowBlur = 10;
       x.fillStyle = 'rgba(240,232,214,.62)'; fit(L.b, 'italic 500 #px "Cormorant Garamond"', 25, 760); x.fillText(L.b, W / 2, 718);
       /* подпись GrindPash: каллиграфия + росчерк */
       x.save(); x.translate(408, 812); x.rotate(-0.07);
