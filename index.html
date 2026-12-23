@@ -197,6 +197,26 @@ body.locked .cpop { display: none; }
 .cfx.done .cfx-end { opacity: 1; transform: none; pointer-events: auto; }
 .cfx-h { text-align: center; font: 700 22px/1.2 "Playfair Display", var(--wide); color: #f6e6b8; margin-bottom: 6px; text-shadow: 0 0 24px rgba(236,190,96,.4); }
 .cfx-h span { color: #e2bd62; }
+/* королева: изумрудный конверт, сначала письмо, потом сертификат */
+.cfx.queen { background: radial-gradient(120% 80% at 50% 45%, rgba(40,140,95,.22), transparent 58%), #020604; }
+.cfx.queen .cfx-back { background: linear-gradient(160deg, #0f3324, #061a12); box-shadow: 0 30px 80px rgba(0,0,0,.8), 0 0 0 1px rgba(214,190,120,.55); }
+.cfx.queen .cfx-front { background: linear-gradient(170deg, #12402d, #082116); }
+.cfx.queen .cfx-flap { background: linear-gradient(180deg, #154a34, #0a2719); }
+.cfx.queen .cfx-t { color: #f4ead0; }
+.cfx.queen .cfx-k { color: #c9b27a; }
+.cfx.queen.open .cfx-cert { animation: none; opacity: 0; }
+.cfx.queen.note-out .cfx-cert { opacity: 1; transition: opacity .4s; animation: cfxRise .01s forwards; }
+.cfx-note { position: absolute; left: 50%; top: 50%; width: min(88vw, 420px); transform: translate(-50%, -40%) scale(.85); opacity: 0; pointer-events: none; z-index: 8; text-align: center; display: flex; flex-direction: column; gap: 10px; padding: 30px 24px 22px; border-radius: 14px; background: radial-gradient(120% 90% at 50% 0%, #165a3e, #0b2c1f 70%); box-shadow: 0 0 0 1px rgba(214,190,120,.6), inset 0 0 0 6px rgba(11,44,31,1), inset 0 0 0 7px rgba(214,190,120,.35), 0 30px 90px rgba(0,0,0,.8), 0 0 60px rgba(60,180,120,.18); transition: opacity .9s ease, transform 1s cubic-bezier(.2,.8,.2,1); }
+.cfx-note b { font: 700 30px/1.15 "Playfair Display", var(--wide); color: #f3e2b0; text-shadow: 0 0 24px rgba(236,200,120,.35); margin-bottom: 6px; }
+.cfx-note p { margin: 0; font: italic 500 20px/1.4 "Cormorant Garamond", Georgia, serif; color: #f2ead8; text-wrap: balance; }
+.cfx-note i { font: 600 16px/1.3 "Cormorant Garamond", Georgia, serif; color: #d3bb7c; letter-spacing: .06em; margin: 8px 0 8px; font-style: normal; }
+.cfx-note .btn { margin-top: 6px; }
+.cfx.note .cfx-note { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+.cfx.note .cfx-back, .cfx.note .cfx-front, .cfx.note .cfx-flap, .cfx.note .cfx-seal, .cfx.note .cfx-top { transition: opacity .7s ease, transform .8s ease; opacity: 0; transform: translateY(40px); }
+.cfx.note-out .cfx-note { opacity: 0; transform: translate(-50%, -62%) scale(.96); pointer-events: none; }
+.cert-note { text-align: center; margin: 0 0 12px; }
+.cert-note p { margin: 0 0 4px; font: italic 500 19px/1.4 "Cormorant Garamond", Georgia, serif; }
+.cert-note i { font-style: normal; font-size: 13px; color: var(--muted); }
 .cfx-stage::after { content: ''; position: absolute; inset: -40% -60%; z-index: 6; pointer-events: none; background: linear-gradient(105deg, transparent 42%, rgba(255,236,190,.0) 46%, rgba(255,236,190,.35) 50%, rgba(255,236,190,0) 54%, transparent 58%); transform: translateX(-60%); opacity: 0; }
 .cfx.done .cfx-stage::after { animation: cfxShine 1.6s ease .1s 1; }
 /* звания и достижения */
@@ -832,6 +852,6 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
 </div></div>
 
 <script src="i18n.js?v=e2af5136" data-v="d30211e7"></script>
-<script src="app.js?v=406e1b2182"></script>
+<script src="app.js?v=2954de9516"></script>
 </body>
 </html>

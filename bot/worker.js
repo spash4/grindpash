@@ -622,8 +622,14 @@ async function meApi(request, env) {
   if (!env.DB) return json({ st: 'founder', gate: GATE_AT, now: Date.now() }); /* без базы никого не блокируем */
   await statsInit(env);
   const uid = await uidOf(user.id, env.BOT_TOKEN);
+  /* особые люди: KV sp:<username> = {t, l:[...], s}. Хранится только в Cloudflare, в код (он публичный) не попадает.
+     Такой человек всегда основатель — даже если впервые открыл ферму после закрытия ворот. */
+  let sp = null;
+  if (env.BC && user.username) { try { sp = JSON.parse((await env.BC.get('sp:' + String(user.username).toLowerCase())) || 'null'); } catch (e) { sp = null; } }
+  if (sp) await env.DB.prepare('INSERT INTO acc (uid, seen) VALUES (?1, 0) ON CONFLICT(uid) DO UPDATE SET seen = 0').bind(uid).run();
   const acc = await accessOf(env, uid, isAdmin(env, user.id));
   if (acc.st === 'founder') acc.fn = await founderNum(env, uid);
+  if (sp) { acc.st = 'founder'; acc.sp = sp; }
   return json(acc);
 }
 /* сертификат основателя: приложение рисует картинку, сервер проверяет статус и бот присылает её в личку */

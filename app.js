@@ -1025,10 +1025,11 @@
   }
   function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
   function certDraw(name) {
-    var L = CERT_T[I18.lang] || CERT_T.ru, fem = S.prof && S.prof.sex === 'f', num = ACC && ACC.fn;
+    var L = CERT_T[I18.lang] || CERT_T.ru, fem = S.prof && S.prof.sex === 'f', num = ACC && ACC.fn, sp = ACC && ACC.sp;
+    if (sp) { L = Object.assign({}, CERT_T.ru, { s: 'ФЕРМЫ GRINDPASH', m: 'единственная и навсегда носит титул', f: 'единственная и навсегда носит титул', st: 'КОРОЛЕВА ФЕРМЫ', st_f: 'КОРОЛЕВА ФЕРМЫ', b: 'Быков здесь много, а королева одна' }); num = 0; fem = true; }
     var sample = L.h + L.s + L.p + L.m + L.f + L.b + L.st_f + L.role + L.d + name + '0123456789№#@';
     var fonts = ['700 60px "Playfair Display"', 'italic 700 60px "Playfair Display"', 'italic 500 30px "Cormorant Garamond"', '600 22px "Cormorant Garamond"', '400 80px "Great Vibes"'].map(function (f) { return document.fonts ? document.fonts.load(f, sample) : Promise.resolve(); });
-    return Promise.all([loadImg('cert/bg.webp'), loadImg('cert/seal.webp')].concat(fonts)).then(function (r) {
+    return Promise.all([loadImg(sp ? 'cert/q_bg.webp' : 'cert/bg.webp'), loadImg(sp ? 'cert/q_seal.webp' : 'cert/seal.webp')].concat(fonts)).then(function (r) {
       var bg = r[0], seal = r[1], W = 1536, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
       var x = c.getContext('2d'); x.drawImage(bg, 0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
       function goldV(y0, y1) { var g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#fbe7ad'); g.addColorStop(.5, '#dcb15a'); g.addColorStop(1, '#a9792a'); return g; }
@@ -1044,6 +1045,13 @@
         /* блины: у замка самый большой, дальше меньше — как на настоящей штанге */
         var P = [[38, 4, 10], [43, 10, 34], [55, 7, 25], [64, 5, 16]];
         P.forEach(function (p) { [-1, 1].forEach(function (sd) { var px = sd > 0 ? cx + p[0] : cx - p[0] - p[1]; x.beginPath(); if (x.roundRect) x.roundRect(px, y - p[2] / 2, p[1], p[2], 1.5); else x.rect(px, y - p[2] / 2, p[1], p[2]); x.fill(); }); });
+      }
+      /* корона */
+      function crown(cx, y) {
+        x.fillStyle = goldV(y - 18, y + 14); x.beginPath();
+        x.moveTo(cx - 22, y + 12); x.lineTo(cx - 24, y - 10); x.lineTo(cx - 11, y + 1); x.lineTo(cx, y - 16); x.lineTo(cx + 11, y + 1); x.lineTo(cx + 24, y - 10); x.lineTo(cx + 22, y + 12); x.closePath(); x.fill();
+        [[-24, -12], [0, -18], [24, -12]].forEach(function (p) { x.beginPath(); x.arc(cx + p[0], y + p[1], 3.2, 0, 7); x.fill(); });
+        x.fillRect(cx - 22, y + 14, 44, 4);
       }
       /* маленькая гантель */
       function dumbbell(cx, y) {
@@ -1063,7 +1071,7 @@
       var st = (fem ? L.st_f : L.st) + (num ? ' ' + L.n + num : '');
       x.fillStyle = goldV(632, 680); spacedFit(st, '700 #px "Playfair Display"', 48, 6, 860, W / 2, 674);
       var stw = 0; for (var si = 0; si < st.length; si++) stw += x.measureText(st[si]).width + (si ? 6 : 0);
-      x.shadowBlur = 0; dumbbell(W / 2 - stw / 2 - 56, 658); dumbbell(W / 2 + stw / 2 + 56, 658); x.shadowBlur = 10;
+      x.shadowBlur = 0; if (sp) { crown(W / 2 - stw / 2 - 52, 656); crown(W / 2 + stw / 2 + 52, 656); } else { dumbbell(W / 2 - stw / 2 - 56, 658); dumbbell(W / 2 + stw / 2 + 56, 658); } x.shadowBlur = 10;
       x.fillStyle = 'rgba(240,232,214,.62)'; fit(L.b, 'italic 500 #px "Cormorant Garamond"', 25, 760); x.fillText(L.b, W / 2, 718);
       /* подпись GrindPash: каллиграфия + росчерк */
       x.save(); x.translate(408, 812); x.rotate(-0.07);
@@ -1077,13 +1085,14 @@
       x.fillStyle = 'rgba(214,181,107,.85)'; x.font = '600 18px "Cormorant Garamond"'; spaced(L.d, W / 2 + 40, 866, 4);
       /* печать — внизу справа, чуть повёрнута */
       x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 18; x.shadowOffsetY = 6;
-      x.save(); x.translate(1292, 852); x.rotate(-0.12); var sw = 250, sh = sw * seal.height / seal.width; x.drawImage(seal, -sw / 2, -sh / 2, sw, sh); x.restore();
+      x.save(); x.translate(1292, 852); x.rotate(-0.12); var sw = sp ? 280 : 250, sh = sw * seal.height / seal.width; x.drawImage(seal, -sw / 2, -sh / 2, sw, sh); x.restore();
       return c;
     });
   }
   function certSheet() {
     var name = certName();
-    openSheet(t1('Основатель фермы'), t1('Твой сертификат'), '<div class="cert-pv" id="ce-pv"><p class="muted small center">' + t1('Рисую сертификат…') + '</p></div>' +
+    var sp = ACC && ACC.sp;
+    openSheet(sp ? (sp.t || '') : t1('Основатель фермы'), t1('Твой сертификат'), (sp ? '<div class="cert-note">' + (sp.l || []).map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '<i>' + esc(sp.s || '') + '</i></div>' : '') + '<div class="cert-pv" id="ce-pv"><p class="muted small center">' + t1('Рисую сертификат…') + '</p></div>' +
       
       '<button class="btn" type="button" id="ce-send">' + t1('Прислать в Telegram') + '</button>' +
       '<p class="muted small center">' + t1('Бот пришлёт сертификат файлом в хорошем качестве — его можно сохранить или переслать.') + '</p>', function (b) {
@@ -1116,14 +1125,15 @@
     try { localStorage.setItem('gp-crev', '1'); } catch (e) {}
     if (!$('sheet-bg').hidden) closeSheet(true);
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var num = ACC && ACC.fn, fem = S.prof && S.prof.sex === 'f';
-    var o = document.createElement('div'); o.className = 'cfx'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', t1('Сертификат основателя'));
+    var num = ACC && ACC.fn, fem = S.prof && S.prof.sex === 'f', sp = ACC && ACC.sp;
+    var o = document.createElement('div'); o.className = 'cfx' + (sp ? ' queen' : ''); o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', t1('Сертификат основателя'));
     var dust = ''; for (var i = 0; i < 26; i++) dust += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (3 + Math.random() * 4).toFixed(2) + 's;--w:' + (Math.random() * 4).toFixed(2) + 's;--s:' + (2 + Math.random() * 3).toFixed(1) + 'px"></i>';
     o.innerHTML = '<div class="cfx-dust" aria-hidden="true">' + dust + '</div>' +
-      '<div class="cfx-top"><span class="cfx-k">' + t1('Ферма GrindPash') + '</span><b class="cfx-t">' + t1('Тебе письмо с фермы') + '</b></div>' +
-      '<div class="cfx-stage"><div class="cfx-back"></div><img class="cfx-cert" alt=""><div class="cfx-front"></div><div class="cfx-flap"></div><button type="button" class="cfx-seal" aria-label="' + esc(t1('Открыть письмо')) + '"><img src="cert/seal.webp" alt=""></button></div>' +
+      '<div class="cfx-top"><span class="cfx-k">' + t1('Ферма GrindPash') + '</span><b class="cfx-t">' + (sp ? 'Письмо для тебя' : t1('Тебе письмо с фермы')) + '</b></div>' +
+      '<div class="cfx-stage"><div class="cfx-back"></div><img class="cfx-cert" alt=""><div class="cfx-front"></div><div class="cfx-flap"></div><button type="button" class="cfx-seal" aria-label="' + esc(t1('Открыть письмо')) + '"><img src="' + (sp ? 'cert/q_seal.webp' : 'cert/seal.webp') + '" alt=""></button></div>' +
+      (sp ? '<div class="cfx-note"><b>' + esc(sp.t || '') + '</b>' + (sp.l || []).map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '<i>' + esc(sp.s || '') + '</i><button class="btn gold" type="button" id="cfx-next">Открыть сертификат 👑</button></div>' : '') +
       '<p class="cfx-hint">' + t1('Нажми на печать') + '</p>' +
-      '<div class="cfx-end"><b class="cfx-h">' + (fem ? t1('Ты — Основательница фермы') : t1('Ты — Основатель фермы')) + (num ? ' <span>' + (I18.lang === 'en' ? '#' : '№') + num + '</span>' : '') + '</b>' +
+      '<div class="cfx-end"><b class="cfx-h">' + (sp ? '👑 ' + esc(sp.t || '') + '<br>' : '') + (sp ? '' : (fem ? t1('Ты — Основательница фермы') : t1('Ты — Основатель фермы'))) + (num && !sp ? ' <span>' + (I18.lang === 'en' ? '#' : '№') + num + '</span>' : '') + '</b>' +
       '<button class="btn gold" type="button" id="cfx-send">' + t1('Прислать в Telegram') + '</button><button class="btn ghost" type="button" id="cfx-x">' + t1('Закрыть') + '</button></div>';
     document.body.appendChild(o); document.body.style.overflow = 'hidden';
     var cv = null, ready = certDraw(certName()).then(function (c) { cv = c; o.querySelector('.cfx-cert').src = c.toDataURL('image/jpeg', .9); return c; });
@@ -1135,13 +1145,18 @@
       ready.then(function () {
         o.classList.add('open'); haptic('ok');
         var cert = o.querySelector('.cfx-cert'), stage = o.querySelector('.cfx-stage');
-        setTimeout(function () {
+        function toCert() {
           var r = cert.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
           var fw = Math.min(vw * .94, 640), sc = fw / r.width, dx = vw / 2 - (r.left + r.width / 2), dy = vh * .42 - (r.top + r.height / 2);
           o.classList.add('out');
           var a = cert.animate([{ transform: 'translateY(-58%)' }, { transform: 'translate(' + dx + 'px,' + dy + 'px) translateY(-58%) scale(' + sc + ')' }], { duration: reduce ? 1 : 1100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
           a.onfinish = function () { o.classList.add('done'); };
-        }, reduce ? 0 : 1500);
+        }
+        if (sp) {
+          /* королеве: сначала письмо, потом сертификат */
+          setTimeout(function () { o.classList.add('note'); haptic(); }, reduce ? 0 : 900);
+          o.querySelector('#cfx-next').addEventListener('click', function () { haptic('ok'); o.classList.add('note-out'); setTimeout(toCert, reduce ? 0 : 500); });
+        } else setTimeout(toCert, reduce ? 0 : 1500);
       }).catch(function () { close(); certSheet(); });
     }
     o.querySelector('.cfx-seal').addEventListener('click', open);
@@ -1251,12 +1266,17 @@
 
   function isFounder() { return !!(ACC && ACC.st === 'founder'); }
   function founderCongrats(tries) {
+    if (ACC && ACC.sp) { /* королеве — только письмо, один раз */
+      var cr = ''; try { cr = localStorage.getItem('gp-crev') || ''; localStorage.setItem('gp-fnd', '1'); localStorage.setItem('gp-cpop', '1'); } catch (e) {}
+      if (!cr && !document.querySelector('.cfx')) certReveal();
+      return;
+    }
     var seen = '', cpop = ''; try { seen = localStorage.getItem('gp-fnd') || ''; cpop = localStorage.getItem('gp-cpop') || ''; } catch (e) {}
     if ((seen && cpop) || !isFounder() || !S.prof) return;
     if (!$('sheet-bg').hidden || cur === 'onb') { if ((tries || 0) < 30) setTimeout(function () { founderCongrats((tries || 0) + 1); }, 2000); return; }
     try { localStorage.setItem('gp-fnd', '1'); localStorage.setItem('gp-cpop', '1'); } catch (e) {}
     haptic('ok');
-    if (seen) { certOpen(); return; } /* поздравление уже видел — показываем готовый сертификат */
+    if (seen || (ACC && ACC.sp)) { certOpen(); return; } /* поздравление уже видел — показываем готовый сертификат */
     openSheet('Ферма GrindPash', '🎉 Поздравляем!', '<img class="fc-coin" src="home/coin.webp" alt=""><h2 class="center" style="margin:0 0 8px">' + t1('Ты — Основатель фермы') + '</h2><p class="muted center">' + t1('Ты успел до закрытия ворот. Всё в приложении — программы, тренер, питание и всё, что появится потом, — для тебя навсегда бесплатно.') + '</p><p class="muted center">' + t1('Ничего делать не нужно: статус уже закреплён за твоим Telegram. Его видно в профиле.') + '</p><button class="btn gold" type="button" id="fc-cert">📜 ' + t1('Получить сертификат основателя') + '</button><button class="btn ghost" type="button" id="fc-share">' + t1('Позвать друга 🐂') + '</button><button class="btn ghost" type="button" id="fc-ok">' + t1('Отлично, погнали') + '</button>', function (b) {
       b.querySelector('#fc-ok').onclick = function () { closeSheet(true); };
       b.querySelector('#fc-cert').onclick = function () { haptic(); closeSheet(true); certOpen(); };
@@ -1274,10 +1294,10 @@
     fetch(API + '/me', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData }) })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
-        if (j && j.st) { ACC = { st: j.st, until: j.until || 0, te: j.te || 0, kind: j.kind || '', fn: j.fn || 0, t: Date.now() }; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
+        if (j && j.st) { ACC = { st: j.st, until: j.until || 0, te: j.te || 0, kind: j.kind || '', fn: j.fn || 0, sp: j.sp || null, t: Date.now() }; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
       })
       .catch(function () {})
-      .then(function () { accBusy = false; applyAccess(); founderCongrats(); if (cb) cb(); });
+      .then(function () { accBusy = false; applyAccess(); var qr = ''; try { qr = localStorage.getItem('gp-crev') || ''; } catch (e) {} if (ACC && ACC.sp && !qr && !document.querySelector('.cfx')) certReveal(); else founderCongrats(); if (cb) cb(); });
   }
   function openLink(u) { if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank'); }
   function daysLeft(ms) { return Math.max(0, Math.ceil((ms - Date.now()) / 864e5)); }
@@ -1326,12 +1346,12 @@
     var el = $('p-acc'); if (!el) return;
     var s = accState(), h;
     if (s === 'open' && isFounder()) s = 'founder';
-    if (s === 'founder') h = '<img class="acc-coin" src="home/coin.webp" alt=""><div class="stack" style="gap:2px"><b>' + t1('Основатель фермы') + (ACC && ACC.fn ? ' <span class="acc-num">' + (I18.lang === 'en' ? '#' : '№') + ACC.fn + '</span>' : '') + '</b><span class="muted small">' + t1('Всё открыто навсегда и бесплатно — спасибо, что был с фермой с самого начала.') + '</span></div>';
+    if (s === 'founder') h = '<img class="acc-coin" src="' + (ACC && ACC.sp ? 'home/queen.webp' : 'home/coin.webp') + '" alt=""><div class="stack" style="gap:2px"><b>' + (ACC && ACC.sp ? '👑 ' + esc(ACC.sp.t || '') : t1('Основатель фермы')) + (ACC && ACC.fn && !ACC.sp ? ' <span class="acc-num">' + (I18.lang === 'en' ? '#' : '№') + ACC.fn + '</span>' : '') + '</b><span class="muted small">' + (ACC && ACC.sp ? 'Вся ферма открыта для тебя навсегда.' : t1('Всё открыто навсегда и бесплатно — спасибо, что был с фермой с самого начала.')) + '</span></div>';
     else if (s === 'pro') h = '<div class="acc-b gold">⭐</div><div class="stack" style="gap:2px"><b>' + t1('Ферма PRO') + '</b><span class="muted small">' + (ACC.until > 4e12 ? t1('Навсегда') : tt('Активна до %s', new Date(ACC.until).toLocaleDateString(LOC))) + '</span></div>';
     else if (s === 'trial') h = '<div class="acc-b">⏳</div><div class="stack" style="gap:2px"><b>' + t1('Пробная неделя') + '</b><span class="muted small">' + tt('Осталось %s дн. — потом нужен PRO', daysLeft(ACC.te)) + '</span></div><button class="btn sm" type="button" id="acc-pro">PRO</button>';
     else if (s === 'open') h = '<div class="acc-b gold">🐂</div><div class="stack" style="gap:2px"><b>' + t1('Ты внутри до закрытия ворот') + '</b><span class="muted small">' + t1('Значит, станешь Основателем: всё навсегда бесплатно.') + '</span></div>';
     else h = '<div class="acc-b">🔒</div><div class="stack" style="gap:2px"><b>' + t1('Доступ закрыт') + '</b></div><button class="btn sm" type="button" id="acc-pro">PRO</button>';
-    el.innerHTML = '<div class="row acc-row">' + h + '</div>' + (s === 'founder' ? '<button class="btn gold" type="button" id="acc-cert">📜 ' + t1('Мой сертификат основателя') + '</button>' : '') + '<button class="btn ghost" type="button" id="acc-don">' + t1('Покормить быка 🌾') + '</button>';
+    el.innerHTML = '<div class="row acc-row">' + h + '</div>' + (s === 'founder' ? '<button class="btn gold" type="button" id="acc-cert">' + (ACC && ACC.sp ? '👑 Мой сертификат' : '📜 ' + t1('Мой сертификат основателя')) + '</button>' : '') + '<button class="btn ghost" type="button" id="acc-don">' + t1('Покормить быка 🌾') + '</button>';
     var cb = $('acc-cert'); if (cb) cb.onclick = function () { haptic(); certOpen(); };
     var b = $('acc-pro'); if (b) b.onclick = proSheet;
     $('acc-don').onclick = function () { openLink(TRIB_DON); };
