@@ -1251,6 +1251,27 @@
     });
     if (q.length) achReveal(q, 0);
   }
+  /* один раз: итог за прошлые тренировки (то, что засчиталось задним числом) */
+  function achSummary(tries) {
+    var done = ''; try { done = localStorage.getItem('gp-achsum') || ''; } catch (e) {}
+    if (done || !S.prof || (ACC && ACC.adm)) return;
+    if (!$('sheet-bg').hidden || document.querySelector('.cfx,.afx') || cur === 'onb') { if ((tries || 0) < 40) setTimeout(function () { achSummary((tries || 0) + 1); }, 1500); return; }
+    var r = rankOf(S.logs.length), cs = achCats().filter(function (c) { return c.tier; });
+    try { localStorage.setItem('gp-achsum', '1'); } catch (e) {}
+    if (!r && !cs.length) return;
+    var o = document.createElement('div'); o.className = 'afx';
+    var dust = ''; for (var d = 0; d < 22; d++) dust += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (3 + Math.random() * 4).toFixed(2) + 's;--w:' + (Math.random() * 3).toFixed(2) + 's;--s:' + (2 + Math.random() * 3).toFixed(1) + 'px"></i>';
+    o.innerHTML = '<div class="cfx-dust" aria-hidden="true">' + dust + '</div><div class="afx-in"><span class="cfx-k">' + t1('Ничего не пропало') + '</span>' +
+      '<b class="afx-t" style="font-size:22px">' + t1('За прошлые тренировки ты уже заработал') + '</b>' +
+      '<div class="afx-ic">' + rankHTML(r, true) + '</div><b class="afx-t">' + esc(t1(RANKS[r][1])) + '</b>' +
+      (cs.length ? '<span class="afx-s">' + tt((function (n) { var m = n % 10, h = n % 100; return m === 1 && h !== 11 ? '%s медаль' : m >= 2 && m <= 4 && (h < 12 || h > 14) ? '%s медали' : '%s медалей'; })(cs.length), cs.length) + '</span><div class="ach-grid sum">' + cs.map(function (c) { return '<div class="ach-b">' + medalHTML(c, c.tier) + '<span>' + esc(t1(c.n)) + '</span></div>'; }).join('') + '</div>' : '') +
+      '<button class="btn gold" type="button" id="afx-ok">' + t1('Круто 🐂') + '</button><button class="btn ghost" type="button" id="afx-go">' + t1('Смотреть в профиле') + '</button></div>';
+    document.body.appendChild(o); haptic('ok');
+    requestAnimationFrame(function () { o.classList.add('on'); });
+    var close = function (go) { haptic(); o.classList.remove('on'); setTimeout(function () { o.remove(); if (go) show('prof'); }, 400); };
+    o.querySelector('#afx-ok').addEventListener('click', function () { close(false); });
+    o.querySelector('#afx-go').addEventListener('click', function () { close(true); });
+  }
   function achReveal(q, i) {
     var it = q[i]; if (!it) { if (cur === 'prof') renderAch(); return; }
     var o = document.createElement('div'); o.className = 'afx';
@@ -2613,7 +2634,7 @@
       S.fdays = keys.filter(function (k) { return /^f_\d{8}$/.test(k); }).map(function (k) { return k.slice(2, 6) + '-' + k.slice(6, 8) + '-' + k.slice(8, 10); }).sort();
       if (!S.prof) { try { localStorage.setItem('gp-ver', APP_VER); } catch (e) {} onbStart(); }
       else { show(S.draft ? 'train' : 'home'); newsOnce(); coachPopOnce(); remSync(); statPing('open'); }
-      if (S.prof) { if (!S.achSeen) { S.achSeen = achKeys(); Store.set('ac', S.achSeen); } else setTimeout(achCheck, 2500); } else S.achSeen = [];
+      if (S.prof) { if (!S.achSeen) { S.achSeen = achKeys(); Store.set('ac', S.achSeen); } else setTimeout(achCheck, 2500); setTimeout(achSummary, 3000); } else S.achSeen = [];
       applyAccess(); accSync();
       document.addEventListener('visibilitychange', function () { if (!document.hidden && accState() !== 'founder') accSync(); });
     });
