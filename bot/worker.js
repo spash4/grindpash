@@ -630,6 +630,7 @@ async function meApi(request, env) {
   const acc = await accessOf(env, uid, isAdmin(env, user.id));
   if (acc.st === 'founder') acc.fn = await founderNum(env, uid);
   if (sp) { acc.st = 'founder'; acc.sp = sp; }
+  if (isAdmin(env, user.id)) acc.adm = 1;
   return json(acc);
 }
 /* сертификат основателя: приложение рисует картинку, сервер проверяет статус и бот присылает её в личку */

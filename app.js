@@ -1169,8 +1169,8 @@
    * Всё считается из истории тренировок (S.logs) и дневника еды. Открытые — в CloudStorage, ключ ac (["bench:2", "rank:4", ...]).
    * Картинки: rank/r1..r10.webp и ach/<категория>.webp (золото); бронза/серебро/платина — перекраска фильтром. Пока картинок нет — нарисованная замена. */
   var RANKS = [[0, 'Телёнок'], [5, 'Бычок'], [15, 'Молодой бык'], [30, 'Бык'], [50, 'Бык-пахарь'], [80, 'Матёрый бык'], [120, 'Буйвол'], [180, 'Бизон'], [260, 'Вожак фермы'], [400, 'Легенда фермы']];
-  var RANK_IMG = 0;   /* сколько картинок званий уже есть (rank/r1..rN.webp) */
-  var ACH_IMG = {};   /* категории, у которых есть картинка ach/<k>.webp */
+  var RANK_IMG = 10;   /* сколько картинок званий уже есть (rank/r1..rN.webp) */
+  var ACH_IMG = { bench: 'bench', squat: 'squat', dead: 'dead', club: 'bench', streak: 'streak', count: 'count', ton: 'ton', pr: 'pr', early: 'early', night: 'night' }; /* food — пока заглушка */   /* категории, у которых есть картинка ach/<k>.webp */
   var TIERS = ['', 'Бронза', 'Серебро', 'Золото', 'Платина'];
   function liftMax(re) { var m = 0; S.logs.forEach(function (L) { L.ex.forEach(function (x) { if (re.test(x.n)) x.s.forEach(function (s) { if (s[1] >= 1 && s[0] > m) m = s[0]; }); }); }); return m; }
   function weekKey(ts) { var d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
@@ -1197,14 +1197,14 @@
       { k: 'food', n: 'Питание', v: bestRun(fdays, 864e5), t: [7, 14, 30, 90], u: 'дн.', d: 'Дни подряд, когда ты записывал еду в дневник.' },
       { k: 'early', n: 'Ранний бык', v: early, t: [1, 5, 15, 30], u: '', d: 'Тренировки, законченные до 8 утра.' },
       { k: 'night', n: 'Ночной бык', v: night, t: [1, 5, 15, 30], u: '', d: 'Тренировки, законченные после 22:00.' }
-    ].map(function (c) { var tier = 0; c.t.forEach(function (th, i) { if (th > 0 && c.v >= th) tier = i + 1; }); c.tier = tier; return c; });
+    ].map(function (c) { if (ACC && ACC.adm) c.v = Math.max(c.v, c.t[c.t.length - 1]); var tier = 0; c.t.forEach(function (th, i) { if (th > 0 && c.v >= th) tier = i + 1; }); c.tier = tier; return c; });
   }
-  function rankOf(n) { var r = 0; RANKS.forEach(function (x, i) { if (n >= x[0]) r = i; }); return r; }
+  function rankOf(n) { if (ACC && ACC.adm) return RANKS.length - 1; var r = 0; RANKS.forEach(function (x, i) { if (n >= x[0]) r = i; }); return r; }
   var ACH_IC = { bench: '🏋️', squat: '🦵', dead: '⛓️', club: '💯', streak: '🔥', count: '🏆', ton: '🐘', pr: '📈', food: '🍽️', early: '🌅', night: '🌙' };
   function medalHTML(c, tier, big) {
     var cls = 'medal t' + tier + (big ? ' big' : '');
     if (!tier) cls += ' off';
-    return ACH_IMG[c.k] ? '<span class="' + cls + '"><img src="ach/' + c.k + '.webp" alt=""></span>' : '<span class="' + cls + '"><i>' + ACH_IC[c.k] + '</i></span>';
+    return ACH_IMG[c.k] ? '<span class="' + cls + '"><img src="ach/' + ACH_IMG[c.k] + '.webp" alt=""></span>' : '<span class="' + cls + '"><i>' + ACH_IC[c.k] + '</i></span>';
   }
   function rankHTML(r, big) { return r < RANK_IMG ? '<span class="rank-ic' + (big ? ' big' : '') + '"><img src="rank/r' + (r + 1) + '.webp" alt=""></span>' : '<span class="rank-ic fb r' + r + (big ? ' big' : '') + '"><i>🐂</i><b>' + (r + 1) + '</b></span>'; }
   function renderAch() {
@@ -1238,6 +1238,7 @@
     if (!S.prof || !S.achSeen) return;
     if (!$('sheet-bg').hidden || document.querySelector('.cfx,.afx') || cur === 'onb') { if ((tries || 0) < 60) setTimeout(function () { achCheck((tries || 0) + 1); }, 1500); return; }
     var now = achKeys(), seen = S.achSeen, fresh = now.filter(function (k) { return seen.indexOf(k) < 0; });
+    if (ACC && ACC.adm) { if (fresh.length) { S.achSeen = seen.concat(fresh); Store.set('ac', S.achSeen); } return; }
     if (!fresh.length) return;
     S.achSeen = seen.concat(fresh); Store.set('ac', S.achSeen);
     var cs = achCats(), q = [];
@@ -1294,7 +1295,7 @@
     fetch(API + '/me', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData }) })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
-        if (j && j.st) { ACC = { st: j.st, until: j.until || 0, te: j.te || 0, kind: j.kind || '', fn: j.fn || 0, sp: j.sp || null, t: Date.now() }; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
+        if (j && j.st) { ACC = { st: j.st, until: j.until || 0, te: j.te || 0, kind: j.kind || '', fn: j.fn || 0, sp: j.sp || null, adm: j.adm ? 1 : 0, t: Date.now() }; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
       })
       .catch(function () {})
       .then(function () { accBusy = false; applyAccess(); var qr = ''; try { qr = localStorage.getItem('gp-crev') || ''; } catch (e) {} if (ACC && ACC.sp && !qr && !document.querySelector('.cfx')) certReveal(); else founderCongrats(); if (cb) cb(); });
@@ -1340,7 +1341,7 @@
       } else if (!pw.hidden) { pw.hidden = true; pw.dataset.mode = ''; document.body.classList.remove('locked'); }
     }
     renderGate();
-    if (cur === 'prof') renderAcc();
+    if (cur === 'prof') { renderAcc(); renderAch(); }
   }
   function renderAcc() {
     var el = $('p-acc'); if (!el) return;
@@ -2541,8 +2542,9 @@
   if (user && user.id) $('p-id').textContent = ' · ID ' + user.id;
 
   /* ---------------- версия и язык ---------------- */
-  var APP_VER = '3.0';
+  var APP_VER = '3.1';
   var NEWS = {
+    '3.1': ['Медали и звания получили свои картинки: 10 быков от Телёнка до Легенды фермы и золотые медали за жим, присед, становую, серии, рекорды и не только.'],
     '3.0': ['Звания и достижения: 10 званий от Телёнка до Легенды фермы и медали за жим, присед, становую, серии, рекорды и питание. Уже сделанные тренировки засчитаны.', 'Сертификат основателя теперь приходит письмом с восковой печатью.'],
     '2.9': ['Основателям фермы — именной сертификат с номером и золотая монета в профиле. Бот пришлёт сертификат файлом.', 'В чате канала у основателей появится метка «Основатель фермы».', 'Новые картинки техники для 12 упражнений: вертикальная и горизонтальная тяга, пуловер, жим гантелей сидя, махи, бабочка на заднюю дельту, молотки, выпады, гак, присед в Смите, гиперэкстензия.'],
     '2.8': ['Свои упражнения: если нужного нет в базе, добавь своё — в конструкторе программ, при замене или в справочнике.', 'Дневник сахара для диабетиков: сахар, инсулин, углеводы и ХЕ в «Питании», замеры до и после тренировки и отчёт для врача. Включается в профиле, данные остаются только в твоём Telegram.'],
