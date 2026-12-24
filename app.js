@@ -1170,7 +1170,7 @@
    * Картинки: rank/r1..r10.webp и ach/<категория>.webp (золото); бронза/серебро/платина — перекраска фильтром. Пока картинок нет — нарисованная замена. */
   var RANKS = [[0, 'Телёнок'], [5, 'Бычок'], [15, 'Молодой бык'], [30, 'Бык'], [50, 'Бык-пахарь'], [80, 'Матёрый бык'], [120, 'Буйвол'], [180, 'Бизон'], [260, 'Вожак фермы'], [400, 'Легенда фермы']];
   var RANK_IMG = 10;   /* сколько картинок званий уже есть (rank/r1..rN.webp) */
-  var ACH_IMG = { bench: 'bench', squat: 'squat', dead: 'dead', club: 'bench', streak: 'streak', count: 'count', ton: 'ton', pr: 'pr', early: 'early', night: 'night' }; /* food — пока заглушка */   /* категории, у которых есть картинка ach/<k>.webp */
+  var ACH_IMG = { bench: 'bench', squat: 'squat', dead: 'dead', club: 'bench', streak: 'streak', count: 'count', ton: 'ton', pr: 'pr', early: 'early', night: 'night', food: 'food' };   /* категории, у которых есть картинка ach/<k>.webp */
   var TIERS = ['', 'Бронза', 'Серебро', 'Золото', 'Платина'];
   function liftMax(re) { var m = 0; S.logs.forEach(function (L) { L.ex.forEach(function (x) { if (re.test(x.n)) x.s.forEach(function (s) { if (s[1] >= 1 && s[0] > m) m = s[0]; }); }); }); return m; }
   function weekKey(ts) { var d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
