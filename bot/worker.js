@@ -760,6 +760,12 @@ async function adminApi(request, env) {
     q('SELECT SUM(workouts) w FROM act WHERE day >= ?1', d7),
     q('SELECT SUM(CASE WHEN day = ?1 THEN opens ELSE 0 END) st, SUM(opens) s7 FROM act WHERE day >= ?2', today, d7),
     q('SELECT k, name, p, eq, n, last FROM ex_sug WHERE st = 0 ORDER BY n DESC, last DESC LIMIT 60'),
+    /* ферма: основатели, пришедшие после ворот, пробная неделя, оплаты */
+    q('SELECT SUM(seen < ?1) f, SUM(seen >= ?1) a, SUM(seen >= ?1 AND seen > ?2) tr, SUM(seen >= ?1 AND seen > ?3) a7 FROM acc', GATE_AT, now - TRIAL_MS, now - 7 * 864e5),
+    q('SELECT COUNT(*) n, SUM(s.until > ?2) act, SUM(s.kind = \'lifetime\') life, SUM(a.seen >= ?1) aft, SUM(a.seen >= ?1 AND a.seen <= ?3) aftDone FROM subs s LEFT JOIN acc a ON a.uid = s.uid', GATE_AT, now, now - TRIAL_MS),
+    q('SELECT kind k, COUNT(*) n, SUM(until > ?1) act FROM subs GROUP BY kind ORDER BY n DESC', now),
+    q("SELECT (name LIKE '%donation%') don, currency c, COUNT(*) n, SUM(amount) s FROM pay_log WHERE amount > 0 GROUP BY don, currency"),
+    q("SELECT COUNT(*) n FROM acc a WHERE a.seen >= ?1 AND a.seen <= ?2 AND NOT EXISTS (SELECT 1 FROM subs s WHERE s.uid = a.uid AND s.until > ?3)", GATE_AT, now - TRIAL_MS, now),
   ]);
   const days = {};
   for (let i = 29; i >= 0; i--) days[d(i)] = { day: d(i), a: 0, w: 0, n: 0, s: 0 };
@@ -767,7 +773,7 @@ async function adminApi(request, env) {
   r[6].results.forEach((x) => { if (days[x.day]) days[x.day].n = x.n; });
   const segs = { train: 0, look: 0, once: 0, gone: 0 };
   r[1].results.forEach((x) => { segs[x.s] = x.n; });
-  return json({ ok: true, today, total: r[0].results[0], w7: (r[7].results[0] || {}).w || 0, sess: r[8].results[0] || {}, segs, exsug: r[9].results, countries: r[2].results, langs: r[3].results, platforms: r[4].results, days: Object.values(days) });
+  return json({ ok: true, today, total: r[0].results[0], w7: (r[7].results[0] || {}).w || 0, sess: r[8].results[0] || {}, segs, exsug: r[9].results, farm: { acc: r[10].results[0] || {}, subs: r[11].results[0] || {}, kinds: r[12].results, money: r[13].results, lost: (r[14].results[0] || {}).n || 0, gate: GATE_AT, trialDays: Math.round(TRIAL_MS / 864e5) }, countries: r[2].results, langs: r[3].results, platforms: r[4].results, days: Object.values(days) });
 }
 
 /* ---------- напоминания тренера (KV, привязка BC; данные в metadata ключа rem:<id>) ----------

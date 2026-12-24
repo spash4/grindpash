@@ -2521,6 +2521,17 @@
       var h = '<div class="adm-h"><span class="label">GrindPash · сегодня ' + j.today.split('-').reverse().join('.') + '</span><h1>Админка</h1></div>';
       var SS = j.sess || {};
       h += '<div class="adm-grid">' + [[n, 'всего людей'], [T.nt || 0, 'новых сегодня'], [T.at || 0, 'заходили сегодня'], [T.a7 || 0, 'за 7 дней'], [T.a30 || 0, 'за 30 дней'], [j.w7 || 0, 'тренировок за 7 дней'], [SS.st || 0, 'сессий сегодня'], [SS.s7 || 0, 'сессий за 7 дней'], [(T.a7 ? Math.round((SS.s7 || 0) / T.a7 * 10) / 10 : 0).toString().replace('.', ','), 'сессий на человека за 7 дней']].map(function (x) { return '<div class="stat"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
+      var F = j.farm || {}, FA = F.acc || {}, FS = F.subs || {}, aft = FA.a || 0, done = (FS.aftDone || 0) + (F.lost || 0);
+      var KN = { month: 'месяц', year: 'год', lifetime: 'навсегда', sub: 'подписка' };
+      h += '<div class="card"><h2>Ферма и оплаты</h2><div class="adm-grid">' + [
+        [n, 'всего людей'], [FA.f || 0, '🐂 основателей'], [aft, 'пришли после ворот'],
+        [FA.tr || 0, 'сейчас на пробной неделе'], [F.lost || 0, 'пробная кончилась, не оплатили'],
+        [FS.n || 0, '⭐ оплатили хоть раз'], [FS.act || 0, 'подписка активна сейчас'], [FS.life || 0, 'навсегда'],
+        [(done ? Math.round((FS.aftDone || 0) / done * 100) : 0) + '%', 'конверсия пробной в оплату']
+      ].map(function (x) { return '<div class="stat"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>' +
+        ((F.kinds || []).length ? '<p class="muted small" style="margin-top:10px">По тарифам: ' + F.kinds.map(function (k) { return (KN[k.k] || k.k) + ' — ' + k.n + ' (активно ' + (k.act || 0) + ')'; }).join(' · ') + '</p>' : '') +
+        ((F.money || []).length ? '<p class="muted small">Пришло денег: ' + F.money.map(function (m) { return (m.don ? 'донаты' : 'подписки') + ' ' + m.n + ' шт. · ' + (Math.round((m.s || 0)) / 100).toFixed(2) + ' ' + String(m.c || '').toUpperCase(); }).join(' · ') + '</p>' : '<p class="muted small">Оплат пока не было.</p>') +
+        '<p class="muted small">Ворота закрылись ' + new Date(F.gate || 0).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '. Пробная неделя — ' + (F.trialDays || 7) + ' дней с первого входа. Конверсия считается только по тем, у кого пробная уже закончилась.</p></div>';
       h += '<div class="card"><h2>Кто как пользуется</h2><div class="adm-seg">' + ADM_SEG.map(function (s) { var v = j.segs[s[0]] || 0; return '<div class="r"><b>' + s[1] + '</b><span>' + v + ' · ' + pct(v, n) + '%</span><div class="bar"><i style="width:' + pct(v, n) + '%"></i></div><small>' + s[2] + '</small></div>'; }).join('') + '</div></div>';
       h += '<div class="card"><h2>Активные по дням</h2><div class="adm-leg"><span><b style="background:#5a5a5a"></b>заходили</span><span><b style="background:#f26a45"></b>из них новые</span></div>' + admChart(d.map(function (x) { return { day: x.day, a: x.a, n: x.n }; }), 'a', '', 'n') + '</div>';
       h += '<div class="card"><h2>Сессии по дням</h2><p class="muted small">Сколько раз открывали приложение</p>' + admChart(d, 's', '') + '</div>';
