@@ -598,6 +598,32 @@ async function isFounderUid(env, uid) {
 /* метка «Основатель фермы» в чате обсуждения канала. Бот — админ чата с правом «Управление метками».
  * Ставим один раз на человека и чат (KV tag:<uid>:<chat>), чужие метки и админов не трогаем. */
 const FOUNDER_TAG = 'Основатель фермы';
+/* антиспам в чате: «via @бот», кнопки-ссылки, сообщения чужих ботов, пересылки со ссылками. Админов не трогаем. Боту нужно право «Удаление сообщений». */
+const OWN_BOT = 'grindpashbot', OWN_CHANNEL = 'grindpash';
+function isSpam(m) {
+  if (!m || m.is_automatic_forward || m.sender_chat) return false;
+  const un = (u) => String((u && u.username) || '').toLowerCase();
+  if (m.from && m.from.is_bot && un(m.from) !== OWN_BOT) return true;
+  if (m.via_bot && un(m.via_bot) !== OWN_BOT) return true;
+  if (m.reply_markup && m.reply_markup.inline_keyboard && m.reply_markup.inline_keyboard.length) return true;
+  const fo = m.forward_origin;
+  if (fo) {
+    const src = fo.chat || fo.sender_chat || fo.sender_user;
+    if (src && un(src) === OWN_CHANNEL) return false;
+    if (fo.sender_user && fo.sender_user.is_bot && un(fo.sender_user) !== OWN_BOT) return true;
+    const ents = (m.entities || []).concat(m.caption_entities || []);
+    if (ents.some((e) => e.type === 'url' || e.type === 'text_link' || e.type === 'mention')) return true;
+  }
+  return false;
+}
+async function antiSpam(env, m) {
+  if (!isSpam(m)) return false;
+  const cm = await tg(env, 'getChatMember', { chat_id: m.chat.id, user_id: m.from.id });
+  const st = cm.ok && cm.result && cm.result.status;
+  if (st === 'administrator' || st === 'creator') return false;
+  const r = await tg(env, 'deleteMessage', { chat_id: m.chat.id, message_id: m.message_id });
+  return !!r.ok;
+}
 async function tagFounder(env, chatId, from) {
   if (!from || from.is_bot || !env.DB || !env.BC) return;
   const uid = await uidOf(from.id, env.BOT_TOKEN), key = 'tag:' + uid + ':' + chatId;
@@ -995,6 +1021,7 @@ export default {
       const cmu = u && u.chat_member;
       if (gm || cmu) {
         try {
+          if (gm && (await antiSpam(env, gm))) return new Response('ok');
           if (gm) { await tagFounder(env, gm.chat.id, gm.from); for (const nm of gm.new_chat_members || []) await tagFounder(env, gm.chat.id, nm); }
           if (cmu && cmu.new_chat_member && cmu.new_chat_member.status === 'member') await tagFounder(env, cmu.chat.id, cmu.new_chat_member.user);
         } catch (e) {}
