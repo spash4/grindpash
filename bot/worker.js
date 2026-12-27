@@ -627,6 +627,13 @@ async function meApi(request, env) {
   let sp = null;
   if (env.BC && user.username) { try { sp = JSON.parse((await env.BC.get('sp:' + String(user.username).toLowerCase())) || 'null'); } catch (e) { sp = null; } }
   if (sp) await env.DB.prepare('INSERT INTO acc (uid, seen) VALUES (?1, 0) ON CONFLICT(uid) DO UPDATE SET seen = 0').bind(uid).run();
+  /* основатель вручную: KV fd:<username> = 'ГГГГ-ММ-ДД' (когда реально пришёл, например нажал /start, но в ферму не заходил до ворот) */
+  let fd = null;
+  if (!sp && env.BC && user.username) { try { fd = await env.BC.get('fd:' + String(user.username).toLowerCase()); } catch (e) { fd = null; } }
+  if (fd) {
+    await env.DB.prepare('INSERT INTO acc (uid, seen) VALUES (?1, 0) ON CONFLICT(uid) DO UPDATE SET seen = 0').bind(uid).run();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fd)) await env.DB.prepare('UPDATE users SET first_day = MIN(first_day, ?2) WHERE uid = ?1').bind(uid, fd).run();
+  }
   const acc = await accessOf(env, uid, isAdmin(env, user.id));
   if (acc.st === 'founder') acc.fn = await founderNum(env, uid);
   if (sp) { acc.st = 'founder'; acc.sp = sp; }
