@@ -23,3 +23,7 @@ crons = ["0 * * * *"]
 binding = "DB"
 database_name = "grindpash-stats"
 database_id = "e8100de1-201f-4bc1-bf79-91bb658f4c6b"
+
+# Сканер еды по фото (Workers AI, бесплатно до 10 000 нейронов в день)
+[ai]
+binding = "AI"

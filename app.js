@@ -2091,6 +2091,7 @@
   function addSheet() {
     openSheet(t1('Питание') + ' · ' + human(S.day), 'Добавить еду',
       '<label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="Курица, рис, творог…" autocomplete="off" aria-label="Поиск продукта"></label>' +
+      '<button class="btn scanb" type="button" id="b-photo">📸 ' + t1('Фото еды — посчитать КБЖУ') + '<small>' + t1('ИИ узнает блюдо и примерный вес') + '</small></button>' +
       '<div class="row dbtns"><button class="btn ghost" type="button" id="b-dish">🍕 Готовые блюда</button><button class="btn ghost" type="button" id="b-mk">🍳 Собрать блюдо</button></div>' +
       '<div class="results" id="res"></div>' +
       '<div class="row" style="gap:8px"><button class="btn ghost" type="button" id="b-scan">Штрихкод</button><button class="btn ghost" type="button" id="b-own">Свой продукт</button></div>',
@@ -2112,6 +2113,7 @@
         if (!UAF) uaLoad().then(function () { if (document.body.contains(q)) draw(); });
         b.querySelector('#b-scan').addEventListener('click', scanSheet);
         b.querySelector('#b-dish').addEventListener('click', function () { haptic(); dishSheet(); });
+        b.querySelector('#b-photo').addEventListener('click', function () { haptic(); photoSheet(); });
         b.querySelector('#b-mk').addEventListener('click', function () { haptic(); mkSheet(null); });
         b.querySelector('#b-own').addEventListener('click', function () { ownSheet({ n: q.value.trim() }); });
         setTimeout(function () { q.focus(); }, 50);
@@ -2247,6 +2249,128 @@
         if (del) del.addEventListener('click', function () { haptic(); S.dishes = (S.dishes || []).filter(function (d) { return d.id !== ed.id; }); Store.del('md_' + ed.id); toast(t1('Удалено')); dishSheet(S.dishes.length ? -1 : 0); });
       });
   }
+  /* сканер еды по фото: ИИ на сервере узнаёт блюдо и вес, КБЖУ берём из нашей базы, если нашлось похожее. Всё можно поправить. */
+  var STOPW = { 'или': 1, 'для': 1, 'без': 1, 'при': 1, 'шт': 1 };
+  function stemW(t) { return normQ(t).replace(/[^a-zа-я0-9]+/g, ' ').split(' ').filter(function (w) { return w.length > 2 && !STOPW[w] && !/^\d+$/.test(w); }).map(function (w) { return w.slice(0, 4); }); }
+  function matchBase(name) {
+    var a = stemW(name); if (!a.length) return null;
+    var best = null, bs = 0;
+    allFoods().forEach(function (f) {
+      [f.n, t1(f.n)].forEach(function (nm, li) {
+        if (li && nm === f.n) return;
+        var bn = stemW(nm), bc = f.dish ? stemW(t1(DCATS[f.cat]) + ' ' + DCATS[f.cat]) : [];
+        if (!bn.length) return;
+        var hit = a.filter(function (w) { return bn.indexOf(w) >= 0 || bc.indexOf(w) >= 0; }).length;
+        var miss = bn.filter(function (w) { return a.indexOf(w) < 0; }).length;
+        var sc = hit / a.length - 0.1 * miss;
+        if (sc > bs + 1e-9) { bs = sc; best = f; }
+      });
+    });
+    return bs >= 0.6 ? best : null;
+  }
+  function photoData(file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var m = Math.max(img.naturalWidth, img.naturalHeight), k = m > 768 ? 768 / m : 1, cv = document.createElement('canvas');
+        cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        res(cv.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); };
+      img.src = url;
+    });
+  }
+  var PH = null; /* {img, hint, items:[{n, ai, g, k, p, f, c, base}], dish, left, rep} */
+  function photoSheet(keep) {
+    if (!keep) PH = { img: '', hint: '', items: null, dish: '', left: null, rep: -1 };
+    var sc0 = keep === 'k' && !$('sheet-bg').hidden ? document.querySelector('.sheet').scrollTop : 0;
+    function tot() { var t = { k: 0, p: 0, f: 0, c: 0 }; (PH.items || []).forEach(function (x) { var q = (num(x.g) || 0) / 100; t.k += x.k * q; t.p += x.p * q; t.f += x.f * q; t.c += x.c * q; }); return t; }
+    function rowsHTML() {
+      return PH.items.map(function (x, i) {
+        return '<div class="mkrow phrow' + (PH.rep === i ? ' rep' : '') + '"><button type="button" class="mkn phn" data-i="' + i + '">' + esc(t1(x.n)) + '<small><span class="phk">' + Math.round(x.k * (num(x.g) || 0) / 100) + ' ' + t1('ккал') + '</span> · ' + (x.base ? t1('КБЖУ из базы') : t1('оценка ИИ')) + (x.ai && x.ai !== x.n ? ' · ' + t1('ИИ:') + ' ' + esc(x.ai) : '') + ' · ✎</small></button>' +
+          '<div class="tinput num mkg"><input inputmode="decimal" data-i="' + i + '" value="' + esc(String(x.g)) + '"><em>г</em></div><button type="button" class="mkdel" data-i="' + i + '" aria-label="' + esc(t1('Убрать')) + '">✕</button></div>';
+      }).join('');
+    }
+    function sumHTML() { var t = tot(); return '<div class="phsum"><b>' + Math.round(t.k) + ' ' + t1('ккал') + '</b><span>Б ' + fmt(r1(t.p)) + ' · Ж ' + fmt(r1(t.f)) + ' · У ' + fmt(r1(t.c)) + '</span></div>'; }
+    var res = PH.items;
+    var html = '<div class="phwarn">⚠️ ' + t1('Это примерная оценка. ИИ хорошо узнаёт блюда, но вес порции по фото может ошибаться на 20–40%. Проверь продукты и граммы — так будет точнее.') + '</div>' +
+      (PH.img ? '<img class="phimg" alt="" src="' + PH.img + '">' : '') +
+      (res ? (res.length ? '<span class="label">' + (PH.dish ? esc(PH.dish) : t1('Что на фото')) + '</span><p class="muted small">' + t1('Нажми на продукт, чтобы заменить его, и поправь граммы.') + '</p><div id="ph-items">' + rowsHTML() + '</div>' +
+          '<label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="ph-q" autocomplete="off" placeholder="' + esc(PH.rep >= 0 ? tt('Заменить «%s» на…', t1(PH.items[PH.rep].n)) : t1('Добавить продукт, который ИИ не заметил')) + '"></label><div class="results" id="ph-res"></div>' +
+          '<div id="ph-sum">' + sumHTML() + '</div><button class="btn" type="button" id="ph-add">' + t1('Добавить в дневник') + '</button>'
+        : '<p class="empty">' + t1('Не вижу еды на этом фото. Попробуй сфоткать ближе и при хорошем свете.') + '</p>') : '') +
+      '<div class="field"><label for="ph-h">' + t1('Подсказка для точности (необязательно)') + '</label><div class="tinput"><input id="ph-h" maxlength="200" autocomplete="off" placeholder="' + esc(t1('Например: шаурма с курицей, 400 г')) + '" value="' + esc(PH.hint) + '"></div></div>' +
+      '<p class="muted small">' + t1('Впиши, что это и сколько грамм, если знаешь — ИИ учтёт.') + '</p>' +
+      '<input type="file" id="ph-file" accept="image/*" hidden><p class="muted small" id="ph-st" hidden></p>' +
+      (res ? '<div class="row" style="gap:8px"><button class="btn ghost" type="button" id="ph-again">' + t1('Распознать ещё раз') + '</button><button class="btn ghost" type="button" id="ph-new">' + t1('Другое фото') + '</button></div>'
+        : '<button class="btn" type="button" id="ph-new">' + (PH.img ? t1('Выбрать другое фото') : '📸 ' + t1('Сфоткать или выбрать фото')) + '</button>') +
+      (PH.left != null ? '<p class="muted small center">' + tt('Осталось сканов сегодня: %s', PH.left) + '</p>' : '');
+    openSheet(t1('Питание') + ' · ' + human(S.day), t1('Фото еды'), html, function (b) {
+      var fi = b.querySelector('#ph-file'), st = b.querySelector('#ph-st'), hi = b.querySelector('#ph-h');
+      function say(t) { st.textContent = t; st.hidden = !t; }
+      hi.addEventListener('input', function () { PH.hint = hi.value; });
+      function run() {
+        if (!inTg || !tg.initData) { say(t1('Сканер работает только в Telegram.')); return; }
+        b.querySelectorAll('.btn').forEach(function (x) { x.disabled = true; }); say(t1('Смотрю на фото… обычно 3–10 секунд.'));
+        fetch(API + '/scan', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData, img: PH.img, hint: PH.hint.trim(), l: I18.lang }) })
+          .then(function (r) { return r.json().then(function (j) { return { st: r.status, j: j }; }); })
+          .then(function (o) {
+            if (!document.body.contains(b)) return;
+            var j = o.j || {};
+            if (j.error) {
+              b.querySelectorAll('.btn').forEach(function (x) { x.disabled = false; });
+              say(j.error === 'limit' ? tt('На сегодня сканы закончились (%s в день). Завтра снова, а пока — готовые блюда или поиск.', j.lim || 5) : j.error === 'busy' ? t1('Сканер сегодня перегружен, попробуй завтра. Пока можно выбрать готовое блюдо.') : j.error === 'pro' ? t1('Сканер доступен с PRO.') : t1('Не получилось распознать. Попробуй другое фото или впиши подсказку.'));
+              haptic('rigid'); return;
+            }
+            PH.dish = j.dish || ''; PH.left = j.left; PH.rep = -1;
+            PH.items = (j.items || []).map(function (x) { var m = matchBase(x.name); return m ? { n: m.n, ai: x.name, g: x.g, k: m.k, p: m.p, f: m.f, c: m.c, base: 1 } : { n: x.name, ai: '', g: x.g, k: x.k, p: x.p, f: x.f, c: x.c, base: 0 }; });
+            haptic('ok'); photoSheet(true);
+          })
+          .catch(function () { if (!document.body.contains(b)) return; b.querySelectorAll('.btn').forEach(function (x) { x.disabled = false; }); say(t1('Нет связи. Проверь интернет и попробуй ещё раз.')); });
+      }
+      b.querySelector('#ph-new').addEventListener('click', function () { haptic(); fi.value = ''; fi.click(); });
+      fi.addEventListener('change', function () {
+        var file = fi.files && fi.files[0]; if (!file) return;
+        say(t1('Готовлю фото…'));
+        photoData(file).then(function (d) { PH.img = d; PH.items = null; PH.dish = ''; photoSheet(true); photoRun(); })
+          .catch(function () { say(t1('Не получилось открыть фото. Попробуй другое.')); });
+      });
+      var ag = b.querySelector('#ph-again'); if (ag) ag.addEventListener('click', function () { haptic(); run(); });
+      photoRun = run;
+      if (!res) return;
+      var box = b.querySelector('#ph-items'), q = b.querySelector('#ph-q'), rr = b.querySelector('#ph-res');
+      function drawSum() { b.querySelector('#ph-sum').innerHTML = sumHTML(); }
+      if (box) {
+        box.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', function () { var x = PH.items[+inp.dataset.i]; x.g = inp.value; inp.closest('.mkrow').querySelector('.phk').textContent = Math.round(x.k * (num(x.g) || 0) / 100) + ' ' + t1('ккал'); drawSum(); }); });
+        box.querySelectorAll('.mkdel').forEach(function (d) { d.addEventListener('click', function () { haptic(); PH.items.splice(+d.dataset.i, 1); PH.rep = -1; photoSheet('k'); }); });
+        box.querySelectorAll('.phn').forEach(function (n) { n.addEventListener('click', function () { haptic(); PH.rep = PH.rep === +n.dataset.i ? -1 : +n.dataset.i; photoSheet('k'); setTimeout(function () { var qq = document.getElementById('ph-q'); if (qq) qq.focus(); }, 60); }); });
+      }
+      if (q) q.addEventListener('input', function () {
+        var v = q.value.trim(); if (!v) { rr.innerHTML = ''; return; }
+        var nq = normQ(v), out = allFoods().filter(function (f) { return normQ(f.n).indexOf(nq) >= 0 || (I18.lang !== 'ru' && normQ(t1(f.n)).indexOf(nq) >= 0); }).slice(0, 8).concat(shopSearch(v).slice(0, 5));
+        rr.innerHTML = out.length ? out.map(function (f, i) { return '<button type="button" class="res" data-i="' + i + '"><b style="font-weight:500">' + esc(f.n) + '</b><span>' + f.k + ' ' + t1('ккал на 100 г') + '</span></button>'; }).join('') : '<p class="empty">' + t1('Не нашёл в базе.') + '</p>';
+        rr.querySelectorAll('.res').forEach(function (r) { r.addEventListener('click', function () {
+          var f = out[+r.dataset.i]; haptic('ok');
+          var g = f.us ? f.us[f.dg || 0][1] : f.u ? f.u[1] : 100, it = { n: f.n, ai: '', g: g, k: f.k, p: f.p, f: f.f, c: f.c, base: 1 };
+          if (PH.rep >= 0 && PH.items[PH.rep]) { it.g = PH.items[PH.rep].g; it.ai = PH.items[PH.rep].ai || PH.items[PH.rep].n; PH.items[PH.rep] = it; } else PH.items.push(it);
+          PH.rep = -1; photoSheet('k');
+        }); });
+      });
+      if (sc0) document.querySelector('.sheet').scrollTop = sc0;
+      var add = b.querySelector('#ph-add');
+      if (add) add.addEventListener('click', function () {
+        var items = PH.items.filter(function (x) { return num(x.g) > 0; }); if (!items.length) { haptic('rigid'); return; }
+        loadDay(S.day).then(function (a) {
+          items.forEach(function (x) { var g = num(x.g), k = g / 100; a.push([x.n, r1(g), r1(x.k * k), r1(x.p * k), r1(x.f * k), r1(x.c * k)]); });
+          saveDay(S.day); if (!S.prof.fu) { S.prof.fu = today(); Store.set('pr', S.prof); }
+          haptic('ok'); closeSheet(true); renderFood(); toast(tt('Добавлено: %s', items.length === 1 ? t1(items[0].n) : items.length + ' ' + plural(items.length, 'продукт', 'продукта', 'продуктов')));
+          PH = null;
+        });
+      });
+    });
+  }
+  var photoRun = function () {};
   /* разбор текста этикетки: КБЖУ на 100 г */
   function parseLabel(raw) {
     var t = String(raw || '').toLowerCase().replace(/ё/g, 'е')
@@ -2699,7 +2823,7 @@
   /* ---------------- версия и язык ---------------- */
   var APP_VER = '3.2';
   var NEWS = {
-    '3.2': ['Готовые блюда: шаурма, 12 видов пиццы, роллы и суши, бургеры, супы, плов, вареники, салаты и десерты. Выбираешь блюдо, вписываешь вес порции — КБЖУ готово.', 'Конструктор блюда: собери своё блюдо из продуктов, впиши вес готового — и добавляй его в один тап.', 'Тренировки дома: три программы под твой инвентарь — без инвентаря, с резинками и гантелями, и почти зал дома. 36 новых упражнений с техникой.'],
+    '3.2': ['Сканер еды по фото: сфоткай тарелку — ИИ узнает блюдо и примерный вес, КБЖУ возьмёт из базы. Каждый продукт и граммы можно поправить. Это примерная оценка, до 5 сканов в день.', 'Готовые блюда: шаурма, 12 видов пиццы, роллы и суши, бургеры, супы, плов, вареники, салаты и десерты. Выбираешь блюдо, вписываешь вес порции — КБЖУ готово.', 'Конструктор блюда: собери своё блюдо из продуктов, впиши вес готового — и добавляй его в один тап.', 'Тренировки дома: три программы под твой инвентарь — без инвентаря, с резинками и гантелями, и почти зал дома. 36 новых упражнений с техникой.'],
     '3.1': ['Медали и звания получили свои картинки: 10 быков от Телёнка до Легенды фермы и золотые медали за жим, присед, становую, серии, рекорды и не только.'],
     '3.0': ['Звания и достижения: 10 званий от Телёнка до Легенды фермы и медали за жим, присед, становую, серии, рекорды и питание. Уже сделанные тренировки засчитаны.', 'Сертификат основателя теперь приходит письмом с восковой печатью.'],
     '2.9': ['Основателям фермы — именной сертификат с номером и золотая монета в профиле. Бот пришлёт сертификат файлом.', 'В чате канала у основателей появится метка «Основатель фермы».', 'Новые картинки техники для 12 упражнений: вертикальная и горизонтальная тяга, пуловер, жим гантелей сидя, махи, бабочка на заднюю дельту, молотки, выпады, гак, присед в Смите, гиперэкстензия.'],

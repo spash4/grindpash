@@ -666,6 +666,71 @@ async function meApi(request, env) {
   if (isAdmin(env, user.id)) acc.adm = 1;
   return json(acc);
 }
+/* сканер еды по фото: Workers AI (Llama 4 Scout). Лимиты, чтобы не выйти за бесплатные 10 000 нейронов в день:
+   человеку SCAN_USER сканов в день, всем вместе SCAN_ALL. Фото нигде не сохраняется. */
+const SCAN_USER = 5, SCAN_ADMIN = 50, SCAN_ALL = 180; /* ~38 нейронов на фото → 180 сканов ≈ 7 000 нейронов */
+const SCAN_MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/meta/llama-4-scout-17b-16e-instruct']; /* вторая попытка, если ответ не разобрался */
+const SCAN_LANG = { ru: 'Russian', uk: 'Ukrainian', en: 'English' };
+function scanPrompt(l, hint) {
+  return 'You are a nutritionist. Look at the food photo and estimate what is on it.\n' +
+    'Reply with ONLY one JSON object, no other text:\n' +
+    '{"dish":"short name of the whole meal","items":[{"name":"food name","g":grams,"kcal":kcal_per_100g,"p":protein_per_100g,"f":fat_per_100g,"c":carbs_per_100g}],"conf":"high|medium|low"}\n' +
+    'Rules:\n' +
+    '- Names in ' + (SCAN_LANG[l] || 'Russian') + ', short and common, like a menu item (e.g. "Шаурма с курицей", "Пицца Пепперони", "Ролл Филадельфия", "Борщ", "Рис белый варёный", "Куриная грудка жареная").\n' +
+    '- NEVER split a dish that is eaten as one thing into its ingredients: shawarma, doner, burger, sandwich, pizza, sushi rolls, dumplings, soup, plov, pasta, salad are each ONE item with the whole weight. Split only foods lying separately on the plate (steak + rice + vegetables, fries next to a burger, bread, sauce, drink).\n' +
+    '- Estimate grams of the visible portion from the plate (about 26 cm), cutlery, hands and packaging. For rolls, pizza slices and dumplings count the pieces.\n' +
+    '- kcal, p, f, c are per 100 g, typical for Eastern European restaurants and street food. Cooked weight, not raw.\n' +
+    '- If the user note below names foods or grams, trust it over the photo.\n' +
+    '- If there is no food on the photo, return {"dish":"","items":[]}.\n' +
+    (hint ? 'User note: ' + hint + '\n' : '');
+}
+function scanParse(t) {
+  if (t && typeof t === 'object') return t;
+  const m = String(t || '').match(/\{[\s\S]*\}/); if (!m) return null;
+  try { return JSON.parse(m[0]); } catch (e) {
+    try { return JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1')); } catch (e2) { return null; }
+  }
+}
+const nnum = (v, max) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n * 10) / 10) : 0; };
+async function scanApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  const raw = await request.text();
+  if (raw.length > 1500000) return json({ error: 'size' }, 413);
+  let b; try { b = JSON.parse(raw); } catch (e) { return json({ error: 'json' }, 400); }
+  const user = await checkInit(b.init, env.BOT_TOKEN);
+  if (!user) return json({ error: 'auth' }, 401);
+  if (!env.AI || !env.DB || !env.BC) return json({ error: 'off' }, 503);
+  const img = String(b.img || '');
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1000,}$/.test(img)) return json({ error: 'bad' }, 400);
+  await statsInit(env);
+  const uid = await uidOf(user.id, env.BOT_TOKEN), admin = isAdmin(env, user.id);
+  const acc = await accessOf(env, uid, admin);
+  if (acc.st === 'expired') return json({ error: 'pro' }, 402);
+  const day = kyivDay(Date.now()), ku = 'scan:' + uid + ':' + day, ka = 'scan:all:' + day;
+  const nu = +(await env.BC.get(ku)) || 0, na = +(await env.BC.get(ka)) || 0, lim = admin ? SCAN_ADMIN : SCAN_USER;
+  if (nu >= lim) return json({ error: 'limit', lim }, 429);
+  if (na >= SCAN_ALL && !admin) return json({ error: 'busy' }, 429);
+  const l = ['ru', 'uk', 'en'].includes(b.l) ? b.l : 'ru';
+  const hint = String(b.hint || '').replace(/[\u0000-\u001f<>{}]/g, ' ').slice(0, 300).trim();
+  const messages = [{ role: 'user', content: [{ type: 'text', text: scanPrompt(l, hint) }, { type: 'image_url', image_url: { url: img } }] }];
+  let out = null, used = '', err = '';
+  for (const model of SCAN_MODELS) {
+    try {
+      const r = await env.AI.run(model, { messages, max_tokens: 700, temperature: 0.2 });
+      out = scanParse(r && (r.response != null ? r.response : r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content));
+      used = model; if (out) break;
+    } catch (e) { err = String(e && e.message || e).slice(0, 200); }
+  }
+  if (!out) return json({ error: 'ai', detail: admin ? err : undefined }, 502);
+  await env.BC.put(ku, String(nu + 1), { expirationTtl: 2 * 86400 });
+  await env.BC.put(ka, String(na + 1), { expirationTtl: 2 * 86400 });
+  const items = (Array.isArray(out.items) ? out.items : []).slice(0, 12).map((x) => ({
+    name: String((x && x.name) || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 60).trim(),
+    g: nnum(x && x.g, 3000), k: nnum(x && x.kcal, 950), p: nnum(x && x.p, 100), f: nnum(x && x.f, 100), c: nnum(x && x.c, 100),
+  })).filter((x) => x.name && x.g > 0);
+  return json({ dish: String(out.dish || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 60), items, conf: ['high', 'medium', 'low'].includes(out.conf) ? out.conf : '', left: lim - nu - 1, m: admin ? used : undefined });
+}
 /* сертификат основателя: приложение рисует картинку, сервер проверяет статус и бот присылает её в личку */
 async function certApi(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -993,6 +1058,7 @@ export default {
     if (url.pathname === '/tribute') return tributeApi(request, env);
     if (url.pathname === '/exsug') return exSugApi(request, env);
     if (url.pathname === '/cert') return certApi(request, env);
+    if (url.pathname === '/scan') return scanApi(request, env);
     const secret = await secretOf(env.BOT_TOKEN);
 
     if (request.method === 'GET' && url.pathname === '/setup') {
