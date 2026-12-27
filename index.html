@@ -547,6 +547,30 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
 .res { appearance: none; background: none; border: 0; border-top: 1px solid var(--line); color: var(--fg); font: inherit; text-align: left; padding: 10px 2px; display: flex; justify-content: space-between; gap: 10px; cursor: pointer; }
 .res:first-child { border-top: 0; }
 .res span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.dbtns { gap: 8px; margin: 10px 0 4px; }
+.dbtns .btn { flex: 1; padding-left: 8px; padding-right: 8px; font-size: 14px; }
+.dcats { flex-wrap: nowrap; overflow-x: auto; margin: 4px -2px 8px; padding: 2px; scrollbar-width: none; }
+.dcats::-webkit-scrollbar { display: none; }
+.dcats .chip { flex: 0 0 auto; }
+.drow { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.drow:first-child { border-top: 0; }
+.drow .res { flex: 1; border-top: 0; flex-direction: column; gap: 2px; }
+.drow .res span { white-space: normal; }
+.dedit { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font-size: 15px; cursor: pointer; }
+.mkrow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.mkrow:first-child { border-top: 0; }
+.mkn { flex: 1; min-width: 0; font-size: 14px; display: flex; flex-direction: column; }
+.mkn small { color: var(--muted); font-size: 12px; }
+.mkg { width: 96px; flex: 0 0 auto; }
+.mkdel { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
+#mk-items { margin-bottom: 8px; }
+#mk-res { margin: 2px 0 10px; }
+.mksum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 10px; }
+.mksum > div { background: #1c1c1c; border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.mksum b { font-size: 20px; }
+.plabel { display: block; margin: 14px 0 2px; }
+.onb-place { margin-bottom: 10px; }
+.onb-place .chip { flex: 1; justify-content: center; padding-top: 10px; padding-bottom: 10px; font-size: 15px; }
 .tinput { display: flex; align-items: baseline; gap: 6px; background: #222; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
 .tinput input { all: unset; width: 100%; min-width: 0; font-size: 16px; color: var(--fg); }
 .tinput.num input { font-family: var(--display); font-weight: 600; font-size: 22px; font-variant-numeric: tabular-nums; }
@@ -853,7 +877,7 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=e2af5136" data-v="b39d59a9"></script>
-<script src="app.js?v=e036aae2d0"></script>
+<script src="i18n.js?v=e2af5136" data-v="f59e9405"></script>
+<script src="app.js?v=86f467b57c"></script>
 </body>
 </html>
