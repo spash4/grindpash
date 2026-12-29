@@ -1369,18 +1369,24 @@
   function money(v) { return '$' + (Math.floor(v * 100 + 1e-6) / 100).toFixed(2); }
   function promoEnd(ms) { var d = new Date(ms - 1000); return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function wheelSVG() {
-    var n = SPIN_SEG.length, R = 150, out = '', i;
+    var n = SPIN_SEG.length, R = 148, out = '', lines = '', i;
     function pt(a, r) { a = (a - 90) * Math.PI / 180; return (160 + r * Math.cos(a)).toFixed(2) + ' ' + (160 + r * Math.sin(a)).toFixed(2); }
     for (i = 0; i < n; i++) {
-      var a0 = i * 360 / n - 180 / n, a1 = a0 + 360 / n, v = SPIN_SEG[i], gold = v === '50' || v === 'again';
-      out += '<path d="M160 160 L' + pt(a0, R) + ' A' + R + ' ' + R + ' 0 0 1 ' + pt(a1, R) + ' Z" fill="' + (v === '50' ? 'url(#wg)' : v === 'again' ? '#2a2113' : i % 2 ? '#15110b' : '#1f1910') + '" stroke="#6f5524" stroke-width="1.5"/>';
-      out += '<g transform="rotate(' + (i * 360 / n) + ' 160 160)"><text x="160" y="' + (v === 'again' ? 66 : 76) + '" text-anchor="middle" dominant-baseline="central"' + (v === 'again' ? '' : ' transform="rotate(-90 160 76)"') + ' font-family="Unbounded, system-ui" font-weight="800" font-size="' + (v === 'again' ? 30 : 23) + '" fill="' + (v === '50' ? '#1a1206' : '#f3e2b4') + '">' + (v === 'again' ? '🔄' : '−' + v + '%') + '</text></g>';
+      var a0 = i * 360 / n - 180 / n, a1 = a0 + 360 / n, v = SPIN_SEG[i], hot = v === '50';
+      out += '<path d="M160 160 L' + pt(a0, R) + ' A' + R + ' ' + R + ' 0 0 1 ' + pt(a1, R) + ' Z" fill="' + (hot ? 'url(#wg)' : v === '40' ? 'url(#w4)' : v === 'again' ? 'url(#wa)' : 'url(#w3)') + '"/>';
+      lines += '<path d="M160 160 L' + pt(a0, R) + '" stroke="#b8913f" stroke-opacity=".55" stroke-width="1.2"/>';
+      /* подпись стоит ровно у края: плашка + цифра, под указателем читается без наклона головы */
+      out += '<g transform="rotate(' + (i * 360 / n) + ' 160 160)">' + (v === 'again'
+        ? '<circle cx="160" cy="58" r="20" fill="#0d0a05" stroke="url(#wg)" stroke-width="1.6"/><g fill="none" stroke="#f6dc8f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M168.5 52.5 A10 10 0 1 0 170 59"/><path d="M169.6 45.5 L169.2 53.2 L161.6 52.4"/></g>'
+        : '<rect x="126" y="41" width="68" height="34" rx="10" fill="' + (hot ? '#1a1206' : '#0d0a05') + '" stroke="' + (hot ? '#1a1206' : 'url(#wg)') + '" stroke-width="1.6"/><text x="160" y="66" text-anchor="middle" font-family="Oswald, system-ui" font-weight="600" font-size="22" letter-spacing=".4" fill="' + (hot ? '#ffe9a8' : v === '40' ? '#f6dc8f' : '#f3ead2') + '">−' + v + '%</text>') + '</g>';
     }
-    var dots = ''; for (i = 0; i < 24; i++) dots += '<circle cx="' + pt(i * 15, 157).split(' ')[0] + '" cy="' + pt(i * 15, 157).split(' ')[1] + '" r="3.2" class="wdot' + (i % 2 ? ' b' : '') + '"/>';
+    var dots = ''; for (i = 0; i < 24; i++) { var d = pt(i * 15, 153.5).split(' '); dots += '<circle cx="' + d[0] + '" cy="' + d[1] + '" r="2.8" class="wdot' + (i % 2 ? ' b' : '') + '"/>'; }
+    function rg(id, a, b) { return '<radialGradient id="' + id + '" gradientUnits="userSpaceOnUse" cx="160" cy="160" r="148"><stop offset=".2" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></radialGradient>'; }
     return '<svg viewBox="0 0 320 320" class="wsvg"><defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8f"/><stop offset=".55" stop-color="#d6a948"/><stop offset="1" stop-color="#9c7425"/></linearGradient>' +
+      rg('w3', '#0f0c07', '#241c10') + rg('w4', '#1c1509', '#4a3714') + rg('wa', '#14100a', '#33291a') +
       '<radialGradient id="wh" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#3a2c14"/><stop offset="1" stop-color="#0d0a05"/></radialGradient></defs>' +
-      '<circle cx="160" cy="160" r="159" fill="#0d0a05" stroke="url(#wg)" stroke-width="4"/><g class="wrot">' + out + '</g>' + dots +
-      '<circle cx="160" cy="160" r="34" fill="url(#wh)" stroke="url(#wg)" stroke-width="3"/><text x="160" y="172" text-anchor="middle" font-size="30">🐂</text></svg>';
+      '<circle cx="160" cy="160" r="158" fill="#0d0a05" stroke="url(#wg)" stroke-width="3"/><g class="wrot">' + out + lines + '</g><circle cx="160" cy="160" r="148" fill="none" stroke="url(#wg)" stroke-width="1.4"/>' + dots +
+      '<circle cx="160" cy="160" r="36" fill="url(#wh)" stroke="url(#wg)" stroke-width="3"/><text x="160" y="172" text-anchor="middle" font-size="32">🐂</text></svg>';
   }
   function spinAuto() {
     var pr = ACC && ACC.pr; if (!pr || pr.d || document.querySelector('.cfx, .afx, .rlx')) return;
@@ -1430,7 +1436,7 @@
           setTimeout(function () {
             land(j.seg, function () {
               busy = false;
-              if (j.again) { again = 1; haptic('heavy'); outEl.innerHTML = '<div class="rl-again"><span>🔄</span><span class="rl-win sm">' + t1('Ещё один прокрут!') + '</span></div>'; go.disabled = false; go.textContent = '🎰 ' + t1('Крутить ещё раз'); return; }
+              if (j.again) { again = 1; haptic('heavy'); outEl.innerHTML = '<div class="rl-again"><svg width="28" height="28" viewBox="146 44 28 28" fill="none" stroke="#f6dc8f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M168.5 52.5 A10 10 0 1 0 170 59"/><path d="M169.6 45.5 L169.2 53.2 L161.6 52.4"/></svg><span class="rl-win sm">' + t1('Ещё один прокрут!') + '</span></div>'; go.disabled = false; go.textContent = '🎰 ' + t1('Крутить ещё раз'); return; }
               if (ACC && !ACC.pr.test) { ACC.pr.d = j.d; ACC.pr.link = j.link; ACC.pr.seg = j.seg; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
               showWin(j.d, j.link, j.seg, false);
             });
