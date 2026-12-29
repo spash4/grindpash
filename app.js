@@ -1383,7 +1383,7 @@
       '<circle cx="160" cy="160" r="34" fill="url(#wh)" stroke="url(#wg)" stroke-width="3"/><text x="160" y="172" text-anchor="middle" font-size="30">🐂</text></svg>';
   }
   function spinAuto() {
-    var pr = ACC && ACC.pr; if (!pr || pr.d || pr.test || document.querySelector('.cfx, .afx, .rlx')) return;
+    var pr = ACC && ACC.pr; if (!pr || pr.d || document.querySelector('.cfx, .afx, .rlx')) return;
     var k = 'gp-spin-' + pr.id + '-' + today(); try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) { return; }
     setTimeout(spinOpen, 900);
   }
@@ -1447,7 +1447,7 @@
   /* плашка акции на главной */
   function renderPromo() {
     var el = $('promo'); if (!el) return;
-    var pr = ACC && ACC.pr; if (!pr || pr.test || Date.now() > pr.end) { el.hidden = true; return; }
+    var pr = ACC && ACC.pr; if (!pr || Date.now() > pr.end) { el.hidden = true; return; }
     el.innerHTML = pr.d ? '<b>🎁 ' + tt('Твоя скидка −%s% на PRO', pr.d) + '</b><span>' + tt('Год и навсегда · до %s', promoEnd(pr.end)) + '</span>'
       : '<b>🎄 ' + t1('Новогодняя рулетка') + '</b><span>' + t1('Крути и забери скидку до 50% на PRO') + '</span>';
     el.onclick = function () { haptic(); spinOpen(); };
