@@ -664,7 +664,56 @@ async function meApi(request, env) {
   if (acc.st === 'founder') acc.fn = await founderNum(env, uid);
   if (sp) { acc.st = 'founder'; acc.sp = sp; }
   if (isAdmin(env, user.id)) acc.adm = 1;
+  const pr = await promoOf(env, uid, acc, isAdmin(env, user.id)); if (pr) acc.pr = pr;
   return json(acc);
+}
+/* акция-рулетка: настройки в KV promo:cur = {id, start, end (мс), links: {"30": ссылка Tribute с промокодом, "40": …, "50": …}}.
+   Ссылки с промокодами только в KV (код публичный). Крутят только те, у кого нет PRO и кто не основатель; один прокрут на человека за акцию.
+   Сектора на барабане идут по кругу как SPIN_SEG, выигрыш выбирается среди них поровну — вероятности как видно на барабане. */
+const SPIN_SEG = ['30', '40', '30', '50', '30', '40', '30', 'again'];
+async function promoCfg(env) {
+  if (!env.BC) return null;
+  try { const p = JSON.parse((await env.BC.get('promo:cur')) || 'null'); return p && p.id && p.links ? p : null; } catch (e) { return null; }
+}
+const promoOn = (p, now) => !!p && now >= (p.start || 0) && now <= p.end;
+async function promoOf(env, uid, acc, admin) {
+  const p = await promoCfg(env), now = Date.now();
+  if (!promoOn(p, now) || (!admin && (acc.st === 'founder' || acc.st === 'pro'))) return null;
+  let st = {}; try { st = JSON.parse((await env.BC.get('spin:' + p.id + ':' + uid)) || '{}'); } catch (e) { st = {}; }
+  const r = { id: p.id, end: p.end };
+  if (admin) r.test = 1;
+  else if (st.d) { r.d = +st.d; r.link = p.links[st.d] || ''; }
+  return r;
+}
+async function spinApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  const raw = await request.text();
+  if (raw.length > 6000) return json({ error: 'size' }, 413);
+  let b; try { b = JSON.parse(raw); } catch (e) { return json({ error: 'json' }, 400); }
+  const user = await checkInit(b.init, env.BOT_TOKEN);
+  if (!user) return json({ error: 'auth' }, 401);
+  if (!env.DB || !env.BC) return json({ error: 'off' }, 503);
+  const p = await promoCfg(env), now = Date.now();
+  if (!promoOn(p, now)) return json({ error: 'off' }, 410);
+  await statsInit(env);
+  const uid = await uidOf(user.id, env.BOT_TOKEN), admin = isAdmin(env, user.id);
+  const acc = await accessOf(env, uid, admin);
+  if (!admin && (acc.st === 'founder' || acc.st === 'pro')) return json({ error: 'nope' }, 403);
+  const key = 'spin:' + p.id + ':' + uid;
+  let st = {}; if (!admin) { try { st = JSON.parse((await env.BC.get(key)) || '{}'); } catch (e) { st = {}; } }
+  if (st.d) return json({ d: +st.d, seg: st.seg, link: p.links[st.d] || '', end: p.end, again: 0 });
+  if (admin && b.again) st.a = 1;
+  const rnd = new Uint32Array(1); crypto.getRandomValues(rnd);
+  const pool = SPIN_SEG.map((v, i) => i).filter((i) => !(st.a && SPIN_SEG[i] === 'again'));
+  const seg = pool[rnd[0] % pool.length], v = SPIN_SEG[seg];
+  const ttl = Math.max(86400, Math.ceil((p.end - now) / 1000) + 14 * 86400);
+  if (v === 'again') {
+    if (!admin) await env.BC.put(key, JSON.stringify({ a: 1 }), { expirationTtl: ttl });
+    return json({ again: 1, seg, end: p.end });
+  }
+  if (!admin) await env.BC.put(key, JSON.stringify({ a: st.a ? 1 : 0, d: v, seg, t: now }), { expirationTtl: ttl });
+  return json({ d: +v, seg, link: p.links[v] || '', end: p.end, again: 0 });
 }
 /* сканер еды по фото: Workers AI (Llama 4 Scout). Лимиты, чтобы не выйти за бесплатные 10 000 нейронов в день:
    человеку SCAN_USER сканов в день, всем вместе SCAN_ALL. Фото нигде не сохраняется. */
@@ -1059,6 +1108,7 @@ export default {
     if (url.pathname === '/exsug') return exSugApi(request, env);
     if (url.pathname === '/cert') return certApi(request, env);
     if (url.pathname === '/scan') return scanApi(request, env);
+    if (url.pathname === '/spin') return spinApi(request, env);
     const secret = await secretOf(env.BOT_TOKEN);
 
     if (request.method === 'GET' && url.pathname === '/setup') {

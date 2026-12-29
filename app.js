@@ -1324,10 +1324,10 @@
     fetch(API + '/me', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData }) })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
-        if (j && j.st) { ACC = { st: j.st, until: j.until || 0, te: j.te || 0, kind: j.kind || '', fn: j.fn || 0, sp: j.sp || null, adm: j.adm ? 1 : 0, t: Date.now() }; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
+        if (j && j.st) { ACC = { st: j.st, until: j.until || 0, te: j.te || 0, kind: j.kind || '', fn: j.fn || 0, sp: j.sp || null, adm: j.adm ? 1 : 0, pr: j.pr || null, t: Date.now() }; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
       })
       .catch(function () {})
-      .then(function () { accBusy = false; applyAccess(); var qr = ''; try { qr = localStorage.getItem('gp-crev') || ''; } catch (e) {} if (ACC && ACC.sp && !qr && !document.querySelector('.cfx')) certReveal(); else founderCongrats(); if (cb) cb(); });
+      .then(function () { accBusy = false; applyAccess(); var qr = ''; try { qr = localStorage.getItem('gp-crev') || ''; } catch (e) {} if (ACC && ACC.sp && !qr && !document.querySelector('.cfx')) certReveal(); else founderCongrats(); spinAuto(); renderPromo(); if (cb) cb(); });
   }
   function openLink(u) { if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank'); }
   function daysLeft(ms) { return Math.max(0, Math.ceil((ms - Date.now()) / 864e5)); }
@@ -1338,12 +1338,16 @@
       : '<p class="muted">' + t1('Все программы, план «Под тебя», техника упражнений, питание и тренер с напоминаниями — без ограничений.') + '</p>';
     if (mode === 'notg') return '<div class="pw-in"><img class="pw-img" src="home/pro.webp" alt="">' + '<h2 class="pw-h">' + t1('Ферма PRO') + '</h2>' + top +
       '<button class="btn" type="button" data-pw="bot">' + t1('Открыть в Telegram 🐂') + '</button></div>';
-    return '<div class="pw-in"><img class="pw-img" src="home/pro.webp" alt=""><h2 class="pw-h">' + t1('Ферма PRO') + '</h2>' + top +
+    var pr = ACC && ACC.pr, pd = pr && pr.d && pr.link ? pr.d : 0;
+    var promo = pd ? '<div class="pw-promo">🎁 ' + tt('Твоя новогодняя скидка −%s%', pd) + '<small>' + tt('на год и навсегда · до %s', promoEnd(pr.end)) + '</small></div>'
+      : pr && !pr.test ? '<button class="btn gold" type="button" data-pw="spin">🎰 ' + t1('Крутить новогоднюю рулетку') + '</button>' : '';
+    function pp(v) { return pd ? '<span class="pw-pr">' + money(v * (100 - pd) / 100) + '</span><s class="muted small">' + money(v) + '</s>' : '<span class="pw-pr">' + money(v) + '</span>'; }
+    return '<div class="pw-in"><img class="pw-img" src="home/pro.webp" alt=""><h2 class="pw-h">' + t1('Ферма PRO') + '</h2>' + top + promo +
       '<div class="pw-plans">' +
       '<div class="pw-plan"><b>' + t1('Месяц') + '</b><span class="pw-pr">$4.99</span><span class="muted small">' + t1('в месяц') + '</span></div>' +
-      '<div class="pw-plan hot"><i>' + t1('−33%') + '</i><b>' + t1('Год') + '</b><span class="pw-pr">$39.99</span><span class="muted small">' + t1('≈ $3.33 в месяц') + '</span></div>' +
-      '<div class="pw-plan"><b>' + t1('Навсегда') + '</b><span class="pw-pr">$99.99</span><span class="muted small">' + t1('один раз') + '</span></div>' +
-      '</div><button class="btn" type="button" data-pw="buy">' + t1('Стать быком ⭐') + '</button>' +
+      '<div class="pw-plan hot"><i>' + (pd ? '−' + pd + '%' : t1('−33%')) + '</i><b>' + t1('Год') + '</b>' + pp(39.99) + (pd ? '' : '<span class="muted small">' + t1('≈ $3.33 в месяц') + '</span>') + '</div>' +
+      '<div class="pw-plan' + (pd ? ' hot' : '') + '">' + (pd ? '<i>−' + pd + '%</i>' : '') + '<b>' + t1('Навсегда') + '</b>' + pp(99.99) + (pd ? '' : '<span class="muted small">' + t1('один раз') + '</span>') + '</div>' +
+      '</div><button class="btn" type="button" data-pw="buy">' + (pd ? tt('Забрать скидку −%s% ⭐', pd) : t1('Стать быком ⭐')) + '</button>' +
       '<p class="muted small center">' + t1('Оплата картой или криптой через Tribute. После оплаты вернись сюда — доступ откроется сам.') + '</p>' +
       '<button class="btn ghost" type="button" data-pw="chk">' + t1('Я оплатил — проверить') + '</button>' +
       '<button class="btn ghost" type="button" data-pw="don">' + t1('Покормить быка 🌾') + '</button></div>';
@@ -1352,12 +1356,102 @@
     root.querySelectorAll('[data-pw]').forEach(function (b) {
       b.onclick = function () {
         var k = b.getAttribute('data-pw');
-        if (k === 'buy') { haptic('ok'); openLink(TRIB_SUB); }
+        if (k === 'buy') { haptic('ok'); openLink(ACC && ACC.pr && ACC.pr.d && ACC.pr.link ? ACC.pr.link : TRIB_SUB); }
+        else if (k === 'spin') { haptic(); spinOpen(); }
         else if (k === 'don') openLink(TRIB_DON);
         else if (k === 'bot') window.location.href = 'https://t.me/GrindPashBot/ferma';
         else if (k === 'chk') { b.disabled = true; accSync(function () { b.disabled = false; var s = accState(); if (s === 'pro' || s === 'founder') { toast(t1('⭐ PRO открыт. Добро пожаловать!')); closeSheet(true); } else toast(t1('Оплата пока не пришла. Подожди минуту и проверь ещё раз.')); }); }
       };
     });
+  }
+  /* новогодняя рулетка: сервер выбирает сектор (/spin) и запоминает выигрыш; барабан докручивается до него */
+  var SPIN_SEG = ['30', '40', '30', '50', '30', '40', '30', 'again'];
+  function money(v) { return '$' + (Math.floor(v * 100 + 1e-6) / 100).toFixed(2); }
+  function promoEnd(ms) { var d = new Date(ms); return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function wheelSVG() {
+    var n = SPIN_SEG.length, R = 150, out = '', i;
+    function pt(a, r) { a = (a - 90) * Math.PI / 180; return (160 + r * Math.cos(a)).toFixed(2) + ' ' + (160 + r * Math.sin(a)).toFixed(2); }
+    for (i = 0; i < n; i++) {
+      var a0 = i * 360 / n - 180 / n, a1 = a0 + 360 / n, v = SPIN_SEG[i], gold = v === '50' || v === 'again';
+      out += '<path d="M160 160 L' + pt(a0, R) + ' A' + R + ' ' + R + ' 0 0 1 ' + pt(a1, R) + ' Z" fill="' + (v === '50' ? 'url(#wg)' : v === 'again' ? '#2a2113' : i % 2 ? '#15110b' : '#1f1910') + '" stroke="#6f5524" stroke-width="1.5"/>';
+      out += '<g transform="rotate(' + (i * 360 / n) + ' 160 160)"><text x="160" y="' + (v === 'again' ? 66 : 76) + '" text-anchor="middle" dominant-baseline="central"' + (v === 'again' ? '' : ' transform="rotate(-90 160 76)"') + ' font-family="Unbounded, system-ui" font-weight="800" font-size="' + (v === 'again' ? 30 : 23) + '" fill="' + (v === '50' ? '#1a1206' : '#f3e2b4') + '">' + (v === 'again' ? '🔄' : '−' + v + '%') + '</text></g>';
+    }
+    var dots = ''; for (i = 0; i < 24; i++) dots += '<circle cx="' + pt(i * 15, 157).split(' ')[0] + '" cy="' + pt(i * 15, 157).split(' ')[1] + '" r="3.2" class="wdot' + (i % 2 ? ' b' : '') + '"/>';
+    return '<svg viewBox="0 0 320 320" class="wsvg"><defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8f"/><stop offset=".55" stop-color="#d6a948"/><stop offset="1" stop-color="#9c7425"/></linearGradient>' +
+      '<radialGradient id="wh" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#3a2c14"/><stop offset="1" stop-color="#0d0a05"/></radialGradient></defs>' +
+      '<circle cx="160" cy="160" r="159" fill="#0d0a05" stroke="url(#wg)" stroke-width="4"/><g class="wrot">' + out + '</g>' + dots +
+      '<circle cx="160" cy="160" r="34" fill="url(#wh)" stroke="url(#wg)" stroke-width="3"/><text x="160" y="172" text-anchor="middle" font-size="30">🐂</text></svg>';
+  }
+  function spinAuto() {
+    var pr = ACC && ACC.pr; if (!pr || pr.d || pr.test || document.querySelector('.cfx, .afx, .rlx')) return;
+    var k = 'gp-spin-' + pr.id + '-' + today(); try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) { return; }
+    setTimeout(spinOpen, 900);
+  }
+  function spinOpen() {
+    var pr = ACC && ACC.pr; if (!pr || document.querySelector('.rlx')) return;
+    var fx = document.createElement('div'); fx.className = 'rlx';
+    fx.innerHTML = '<button type="button" class="rl-x" aria-label="' + esc(t1('Закрыть')) + '">✕</button>' +
+      '<div class="rl-top"><span class="rl-l">🎄 ' + t1('Новогодняя рулетка') + '</span><h2>' + t1('Крути и забери скидку на PRO') + '</h2><p>' + tt('Скидка до 50% на год и навсегда. Один прокрут, действует до %s.', promoEnd(pr.end)) + '</p></div>' +
+      '<div class="rl-wheel"><div class="rl-ptr"></div>' + wheelSVG() + '</div>' +
+      '<div class="rl-out" aria-live="polite"></div>' +
+      '<button class="btn gold rl-go" type="button">🎰 ' + t1('Крутить') + '</button>';
+    document.body.appendChild(fx);
+    requestAnimationFrame(function () { fx.classList.add('on'); });
+    var rot = fx.querySelector('.wrot'), go = fx.querySelector('.rl-go'), outEl = fx.querySelector('.rl-out'), deg = 0, busy = false, again = 0;
+    function close() { fx.classList.remove('on'); setTimeout(function () { fx.remove(); }, 400); renderPromo(); if ($('pw') && !$('pw').hidden) { $('pw').innerHTML = proHTML($('pw').dataset.mode || 'expired'); bindPro($('pw')); } }
+    fx.querySelector('.rl-x').onclick = function () { if (!busy) close(); };
+    if (pr.d) { showWin(pr.d, pr.link, pr.seg != null ? pr.seg : SPIN_SEG.indexOf(String(pr.d)), true); return; }
+    function land(seg, cb) {
+      var target = 360 - seg * 360 / SPIN_SEG.length, jit = (Math.random() - .5) * 20;
+      deg = deg - (deg % 360) + 360 * 6 + target + jit;
+      rot.style.transition = 'transform 5.2s cubic-bezier(.12,.62,.08,1)'; rot.style.transform = 'rotate(' + deg + 'deg)';
+      fx.classList.add('spin');
+      var t0 = Date.now(), tick = setInterval(function () { var e = (Date.now() - t0) / 5200; if (e > .92) { clearInterval(tick); return; } if (Math.random() < 1 - e) haptic('light'); }, 90);
+      setTimeout(function () { fx.classList.remove('spin'); cb(); }, 5350);
+    }
+    function showWin(d, link, seg, instant) {
+      if (instant && seg >= 0) { deg = 360 - seg * 360 / SPIN_SEG.length; rot.style.transform = 'rotate(' + deg + 'deg)'; }
+      fx.classList.add('won');
+      outEl.innerHTML = '<div class="rl-win">−' + d + '%</div><div class="rl-pr"><span>' + t1('Год') + ' <b>' + money(39.99 * (100 - d) / 100) + '</b> <s>$39.99</s></span><span>' + t1('Навсегда') + ' <b>' + money(99.99 * (100 - d) / 100) + '</b> <s>$99.99</s></span></div><p class="muted small">' + tt('Скидка твоя до %s. Потом сгорит.', promoEnd(pr.end)) + '</p>';
+      go.textContent = tt('Забрать скидку −%s% ⭐', d); go.disabled = false;
+      go.onclick = function () { haptic('ok'); if (link) openLink(link); else proSheet(); };
+      if (!instant) { haptic('ok'); confetti(fx); }
+    }
+    go.onclick = function () {
+      if (busy) return;
+      if (!inTg || !tg.initData) { toast(t1('Открой ферму через Telegram')); return; }
+      busy = true; go.disabled = true; outEl.innerHTML = ''; haptic('medium');
+      var started = Date.now();
+      rot.style.transition = 'transform 1.2s cubic-bezier(.5,0,1,1)'; deg += 540; rot.style.transform = 'rotate(' + deg + 'deg)';
+      fetch(API + '/spin', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData, again: again }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j || j.error) { busy = false; go.disabled = false; outEl.innerHTML = '<p class="muted">' + (j && j.error === 'off' ? t1('Акция закончилась.') : j && j.error === 'nope' ? t1('У тебя уже всё открыто 🐂') : t1('Не получилось. Попробуй ещё раз.')) + '</p>'; return; }
+          setTimeout(function () {
+            land(j.seg, function () {
+              busy = false;
+              if (j.again) { again = 1; haptic('heavy'); outEl.innerHTML = '<div class="rl-again"><span>🔄</span><span class="rl-win sm">' + t1('Ещё один прокрут!') + '</span></div>'; go.disabled = false; go.textContent = '🎰 ' + t1('Крутить ещё раз'); return; }
+              if (ACC && !ACC.pr.test) { ACC.pr.d = j.d; ACC.pr.link = j.link; ACC.pr.seg = j.seg; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
+              showWin(j.d, j.link, j.seg, false);
+            });
+          }, Math.max(0, 1150 - (Date.now() - started)));
+        })
+        .catch(function () { busy = false; go.disabled = false; outEl.innerHTML = '<p class="muted">' + t1('Нет связи. Проверь интернет и попробуй ещё раз.') + '</p>'; });
+    };
+  }
+  function confetti(host) {
+    var box = document.createElement('div'); box.className = 'rl-cf';
+    for (var i = 0; i < 46; i++) { var c = document.createElement('i'); c.style.left = (Math.random() * 100) + '%'; c.style.animationDelay = (Math.random() * .5) + 's'; c.style.animationDuration = (1.8 + Math.random() * 1.4) + 's'; c.style.background = ['#f6dc8f', '#d6a948', '#fff3cf', '#9c7425'][i % 4]; c.style.transform = 'rotate(' + (Math.random() * 360) + 'deg)'; box.appendChild(c); }
+    host.appendChild(box); setTimeout(function () { box.remove(); }, 3800);
+  }
+  /* плашка акции на главной */
+  function renderPromo() {
+    var el = $('promo'); if (!el) return;
+    var pr = ACC && ACC.pr; if (!pr || pr.test || Date.now() > pr.end) { el.hidden = true; return; }
+    el.innerHTML = pr.d ? '<b>🎁 ' + tt('Твоя скидка −%s% на PRO', pr.d) + '</b><span>' + tt('Год и навсегда · до %s', promoEnd(pr.end)) + '</span>'
+      : '<b>🎄 ' + t1('Новогодняя рулетка') + '</b><span>' + t1('Крути и забери скидку до 50% на PRO') + '</span>';
+    el.onclick = function () { haptic(); spinOpen(); };
+    el.hidden = false;
   }
   function proSheet() { openSheet('Ферма GrindPash', '⭐ Ферма PRO', proHTML(accState() === 'trial' ? 'trial' : 'info'), bindPro); }
   function applyAccess() {
@@ -2788,6 +2882,7 @@
       if (!j || !j.ok) { el.innerHTML = '<div class="adm-h"><h1>Админка</h1><p class="muted">' + (j && j.error === 'forbidden' ? 'Нет доступа.' : j && j.error === 'auth' ? 'Сессия устарела. Закрой и открой приложение заново.' : 'Не получилось загрузить. Попробуй позже.') + '</p></div>'; return; }
       var T = j.total, n = T.n || 0, d = j.days;
       var h = '<div class="adm-h"><span class="label">GrindPash · сегодня ' + j.today.split('-').reverse().join('.') + '</span><h1>Админка</h1></div>';
+      if (ACC && ACC.pr) h += '<button class="btn gold" type="button" id="adm-spin">🎰 Проверить рулетку (без сохранения)</button>';
       var SS = j.sess || {};
       h += '<div class="adm-grid">' + [[n, 'всего людей'], [T.nt || 0, 'новых сегодня'], [T.at || 0, 'заходили сегодня'], [T.a7 || 0, 'за 7 дней'], [T.a30 || 0, 'за 30 дней'], [j.w7 || 0, 'тренировок за 7 дней'], [SS.st || 0, 'сессий сегодня'], [SS.s7 || 0, 'сессий за 7 дней'], [(T.a7 ? Math.round((SS.s7 || 0) / T.a7 * 10) / 10 : 0).toString().replace('.', ','), 'сессий на человека за 7 дней']].map(function (x) { return '<div class="stat"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
       var F = j.farm || {}, FA = F.acc || {}, FS = F.subs || {}, aft = FA.a || 0, done = (FS.aftDone || 0) + (F.lost || 0);
@@ -2813,6 +2908,7 @@
       h += '<button type="button" class="btn ghost" id="adm-ref">Обновить</button>';
       el.innerHTML = h;
       $('adm-ref').addEventListener('click', function () { haptic(); renderAdm(); });
+      var asp = $('adm-spin'); if (asp) asp.onclick = function () { haptic(); spinOpen(); };
       el.querySelectorAll('.xs-h').forEach(function (bt) { bt.addEventListener('click', function () { haptic(); bt.closest('tr').style.opacity = .3; fetch(API + '/exsug', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ init: tg.initData, op: 'hide', k: bt.dataset.k }) }).catch(function () {}); }); });
     }).catch(function () { el.innerHTML = '<div class="adm-h"><h1>Админка</h1><p class="muted">Нет связи с сервером. Попробуй позже.</p></div>'; });
   }
