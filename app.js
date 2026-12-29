@@ -1367,7 +1367,7 @@
   /* новогодняя рулетка: сервер выбирает сектор (/spin) и запоминает выигрыш; барабан докручивается до него */
   var SPIN_SEG = ['30', '40', '30', '50', '30', '40', '30', 'again'];
   function money(v) { return '$' + (Math.floor(v * 100 + 1e-6) / 100).toFixed(2); }
-  function promoEnd(ms) { var d = new Date(ms); return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function promoEnd(ms) { var d = new Date(ms - 1000); return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function wheelSVG() {
     var n = SPIN_SEG.length, R = 150, out = '', i;
     function pt(a, r) { a = (a - 90) * Math.PI / 180; return (160 + r * Math.cos(a)).toFixed(2) + ' ' + (160 + r * Math.sin(a)).toFixed(2); }
