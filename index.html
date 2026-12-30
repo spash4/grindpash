@@ -140,6 +140,23 @@ body.in-session nav.tabs { display: none; }
 .hint-bg.in { opacity: 1; }
 .hint-card { width: 100%; max-width: 520px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px; transform: translateY(16px); transition: transform .25s cubic-bezier(.2,.75,.2,1); }
 .hint-bg.in .hint-card { transform: none; }
+.hd-act { display: flex; align-items: center; gap: 10px; }
+.hd-act[hidden] { display: none; }
+.hd-don { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px 0 10px; border-radius: 18px; border: 1px solid rgba(214,169,72,.4); background: rgba(214,169,72,.09); color: #f0d48c; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.hd-don i { font-style: normal; font-size: 16px; }
+.hd-don b { font-weight: 600; }
+.hd-act .cpill { width: 40px; height: 40px; padding: 0; border: 0; background: none; border-radius: 50%; gap: 0; animation: none; }
+.hd-act .cpill .cav { width: 40px; height: 40px; }
+.hd-act .cpill .cp-go { display: none; }
+.hd-act .cpill .cp-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.hd-act .cp-dot { top: -1px; left: 29px; }
+.cl-bg { align-items: center; padding-bottom: 16px; background: rgba(0,0,0,.72); }
+.cl-card { max-width: 380px; padding: 22px 20px 18px; text-align: center; gap: 12px; }
+.cl-card.m2 { border-color: #7a2f2c; }
+.cl-img { width: 116px; height: 116px; margin: 0 auto; border-radius: 50%; overflow: hidden; border: 2px solid #d6a948; }
+.cl-card.m2 .cl-img { border-color: #c4413b; }
+.cl-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cl-t { font-size: 16px; line-height: 1.5; margin: 0 0 4px; }
 .promo { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin: 0 0 12px; padding: 14px 16px; border-radius: 18px; cursor: pointer; color: #1a1206; border: 0; font: inherit; background: linear-gradient(135deg, #f6dc8f, #d6a948 55%, #a77c2a); box-shadow: 0 8px 28px rgba(214,169,72,.28); }
 .promo b { font-size: 16px; font-weight: 800; }
 .donb { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 16px; border-radius: 16px; border: 1px solid rgba(214,169,72,.35); background: rgba(214,169,72,.07); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
@@ -783,7 +800,7 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><span><svg class="logo" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GrindPash" viewBox="0 0 977.24 200.00" fill="currentColor"><rect x="0.00" y="91.00" width="36.00" height="18.00" rx="0.00"></rect><rect x="34.00" y="30.00" width="18.00" height="140.00" rx="5.00"></rect><rect x="62.00" y="0.00" width="26.00" height="200.00" rx="6.00"></rect><rect x="889.24" y="0.00" width="26.00" height="200.00" rx="6.00"></rect><rect x="925.24" y="30.00" width="18.00" height="140.00" rx="5.00"></rect><rect x="941.24" y="91.00" width="36.00" height="18.00" rx="0.00"></rect><path d="M203.5 150V96.1H169.1V113.1H188.3C184.4 129.5 177.2 135 167.5 135C152.9 135 144.4 122.4 144.4 100.7C144.4 78.4 153.3 64.5 167.5 64.5C176.6 64.5 184.3 71.3 185.9 81.1H203.2C200.3 59.3 186.3 47.4 167.1 47.4C142.6 47.4 127 68.1 127 100.7C127 131.8 142.2 152.6 164.6 152.6C175.6 152.6 182.2 148.9 190.2 137.5L192.1 150Z"></path><path d="M294.2 150V147.4C291 145.8 290.5 143.3 290.5 132.2C290.5 111.1 288.9 106.8 280.1 102.1C288.9 97.9 292.8 89 292.8 78.4C292.8 61.1 282.6 50 266.9 50H225.5V150H242.2V111H259.9C270.1 111 273.3 111.7 273.3 129.9C273.3 139.4 274 144.3 275.2 150ZM275.6 80.6C275.6 89.8 271.5 94 262.4 94H242.2V67.1H263.7C271.3 67.1 275.6 72 275.6 80.6Z"></path><path d="M329.7 150V50H312.6V150Z"></path><path d="M417.7 150V50H401.8V120.2L369 50H351V150H366.9V78.3L400.7 150Z"></path><path d="M509.8 97.9C509.8 67.5 497.5 50 476.4 50H440.2V150H475.7C498.2 150 509.8 127.3 509.8 97.9ZM492.4 98.5C492.4 120.2 485.4 132.9 473.6 132.9H456.9V67.1H473.3C486.8 67.1 492.4 78.4 492.4 98.5Z"></path><path d="M591.6 81.1C591.6 62.3 581.5 50 566.1 50H528.6V150H545.7V113.8H565.4C581.2 113.8 591.6 100.8 591.6 81.1ZM574.4 81.5C574.4 91.8 570.2 96.7 561.6 96.7H545.7V67.1H559.4C570.1 67.1 574.4 71.2 574.4 81.5Z"></path><path d="M682.4 150 653.4 50H633.6L604.4 150H622.5L628.2 129.4H658.4L663.7 150ZM653.7 112.3H632.8L643.4 72.1Z"></path><path d="M762.5 120.2C762.5 105.4 756.3 97.6 741 93L721 87C714.7 85.2 712.3 82.3 712.3 76.6C712.3 69.1 717.9 64.5 727 64.5C737.1 64.5 742.1 69.1 743.4 79.7H759.8C758.6 58.8 747.1 47.4 727.5 47.4C708 47.4 696.3 59.2 696.3 78.7C696.3 94 700.4 101.3 722.4 107.5L731.1 110C742.7 113.4 746 116.2 746 122.7C746 130.8 739.9 135.5 729.3 135.5C717.9 135.5 712.2 130.2 711.5 119.2H695.1C695.8 141.4 708.3 152.6 729.2 152.6C749.8 152.6 762.5 140.3 762.5 120.2Z"></path><path d="M847.2 150V50H830V87.9H798V50H780.9V150H798V105H830V150Z"></path></svg></span><span class="hi" id="hi"></span></header>
+  <header class="top"><span><svg class="logo" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GrindPash" viewBox="0 0 977.24 200.00" fill="currentColor"><rect x="0.00" y="91.00" width="36.00" height="18.00" rx="0.00"></rect><rect x="34.00" y="30.00" width="18.00" height="140.00" rx="5.00"></rect><rect x="62.00" y="0.00" width="26.00" height="200.00" rx="6.00"></rect><rect x="889.24" y="0.00" width="26.00" height="200.00" rx="6.00"></rect><rect x="925.24" y="30.00" width="18.00" height="140.00" rx="5.00"></rect><rect x="941.24" y="91.00" width="36.00" height="18.00" rx="0.00"></rect><path d="M203.5 150V96.1H169.1V113.1H188.3C184.4 129.5 177.2 135 167.5 135C152.9 135 144.4 122.4 144.4 100.7C144.4 78.4 153.3 64.5 167.5 64.5C176.6 64.5 184.3 71.3 185.9 81.1H203.2C200.3 59.3 186.3 47.4 167.1 47.4C142.6 47.4 127 68.1 127 100.7C127 131.8 142.2 152.6 164.6 152.6C175.6 152.6 182.2 148.9 190.2 137.5L192.1 150Z"></path><path d="M294.2 150V147.4C291 145.8 290.5 143.3 290.5 132.2C290.5 111.1 288.9 106.8 280.1 102.1C288.9 97.9 292.8 89 292.8 78.4C292.8 61.1 282.6 50 266.9 50H225.5V150H242.2V111H259.9C270.1 111 273.3 111.7 273.3 129.9C273.3 139.4 274 144.3 275.2 150ZM275.6 80.6C275.6 89.8 271.5 94 262.4 94H242.2V67.1H263.7C271.3 67.1 275.6 72 275.6 80.6Z"></path><path d="M329.7 150V50H312.6V150Z"></path><path d="M417.7 150V50H401.8V120.2L369 50H351V150H366.9V78.3L400.7 150Z"></path><path d="M509.8 97.9C509.8 67.5 497.5 50 476.4 50H440.2V150H475.7C498.2 150 509.8 127.3 509.8 97.9ZM492.4 98.5C492.4 120.2 485.4 132.9 473.6 132.9H456.9V67.1H473.3C486.8 67.1 492.4 78.4 492.4 98.5Z"></path><path d="M591.6 81.1C591.6 62.3 581.5 50 566.1 50H528.6V150H545.7V113.8H565.4C581.2 113.8 591.6 100.8 591.6 81.1ZM574.4 81.5C574.4 91.8 570.2 96.7 561.6 96.7H545.7V67.1H559.4C570.1 67.1 574.4 71.2 574.4 81.5Z"></path><path d="M682.4 150 653.4 50H633.6L604.4 150H622.5L628.2 129.4H658.4L663.7 150ZM653.7 112.3H632.8L643.4 72.1Z"></path><path d="M762.5 120.2C762.5 105.4 756.3 97.6 741 93L721 87C714.7 85.2 712.3 82.3 712.3 76.6C712.3 69.1 717.9 64.5 727 64.5C737.1 64.5 742.1 69.1 743.4 79.7H759.8C758.6 58.8 747.1 47.4 727.5 47.4C708 47.4 696.3 59.2 696.3 78.7C696.3 94 700.4 101.3 722.4 107.5L731.1 110C742.7 113.4 746 116.2 746 122.7C746 130.8 739.9 135.5 729.3 135.5C717.9 135.5 712.2 130.2 711.5 119.2H695.1C695.8 141.4 708.3 152.6 729.2 152.6C749.8 152.6 762.5 140.3 762.5 120.2Z"></path><path d="M847.2 150V50H830V87.9H798V50H780.9V150H798V105H830V150Z"></path></svg></span><span class="hi" id="hi"></span><div class="hd-act" id="hd-act" hidden><button type="button" class="hd-don" id="hd-don"><i aria-hidden="true">🌾</i><b>Покормить быка</b></button><div id="coach-hub"></div></div></header>
 
   <!-- ONBOARDING -->
   <section class="view" id="v-onb" hidden>
@@ -796,7 +813,6 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
     <div class="stack" style="gap:4px"><span class="label">Ферма GrindPash</span><h1 id="h-title">Главная</h1></div>
     <div id="gate" hidden></div>
     <button type="button" id="promo" class="promo" hidden></button>
-    <div id="coach-hub"></div>
     <div id="fsteps" hidden></div>
     <div class="hub big" id="hub"></div>
   </section>
@@ -927,7 +943,7 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=e2af5136" data-v="d141d438"></script>
-<script src="app.js?v=f3009e1a4b"></script>
+<script src="i18n.js?v=e2af5136" data-v="2afc0591"></script>
+<script src="app.js?v=62805d8e8f"></script>
 </body>
 </html>

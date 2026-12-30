@@ -495,8 +495,45 @@
   function coachPopOnce() {
     if (!coachOn() || S.draft) return;
     var si = schedInfo(); if (!si || (si.st !== 'today' && si.st !== 'tomorrow' && si.st !== 'missed')) return;
-    try { if (localStorage.getItem('gp-cpop') === today() + si.st) return; localStorage.setItem('gp-cpop', today() + si.st); } catch (e) {}
+    try { if (localStorage.getItem('gp-ctoast') === today() + si.st) return; localStorage.setItem('gp-ctoast', today() + si.st); } catch (e) {}
     setTimeout(function () { coachSay((si.st === 'today' ? '🔔 ' : '') + schedLine(si), trainMood().lvl); clearTimeout(coachSay._t); coachSay._t = setTimeout(function () { $('cpop').hidden = true; }, 7000); }, 900);
+  }
+
+  /* письмо от тренера при входе — только по важному поводу. Не чаще раза в 3 дня (кроме конца пробной недели), одно за вход, поверх других окон не лезет.
+     gp-cl = {d: день последнего письма, don: день последней просьбы о донате, te: за сколько дней до конца пробной уже писал} */
+  var clDone = false;
+  function coachLetterSoon() { if (clDone || !S.prof || !coachOn()) return; clDone = true; setTimeout(coachLetter, 2600); }
+  function clPick(m, fm) {
+    var st = accState(), n = S.logs.length, tm = trainMood(), nTr = n + ' ' + plural(n, 'тренировка', 'тренировки', 'тренировок');
+    if (st === 'trial') {
+      var dl = daysLeft(ACC.te), pr = ACC.pr && ACC.pr.d ? ACC.pr.d : 0;
+      if (dl <= 2 && !(m.te && m.te <= dl)) return { k: 'te', v: dl, mood: 0, a: 'pro', b: pr ? tt('Забрать скидку −%s% ⭐', pr) : t1('Оформить PRO ⭐'),
+        h: '<b>' + (dl <= 1 ? t1('Пробная неделя кончается сегодня.') : t1('До конца пробной недели два дня.')) + '</b> ' + (n ? tt('На твоём счету %s. Не бросай на полпути.', nTr) + ' ' : '') + t1('Записи никуда не денутся: оформишь PRO и продолжишь с того же места.') };
+    }
+    if (m.d && dayDiff(m.d, today()) < 3) return null;
+    if (tm.lvl === 2 && !S.prof.np) return { k: 'gym', mood: 2, a: 'train', b: t1('К тренировке'), h: '<b>' + tt('%s без зала.', tm.d + ' ' + plural(tm.d, 'день', 'дня', 'дней')) + '</b> ' + t1(tm.never ? 'Начни с одной тренировки, первая самая важная. Программа уже готова.' : 'Не надо навёрстывать всё сразу. Сделай одну тренировку, веса я подскажу.') };
+    if (fm.lvl === 2) return { k: 'food', mood: 2, a: 'food', b: t1('Записать еду'), h: fm.msg };
+    if ((st === 'founder' || st === 'pro') && n >= 5 && !(ACC && ACC.sp) && !(m.don && dayDiff(m.don, today()) < 21)) return { k: 'don', mood: 0, a: 'don', b: t1('Покормить быка 🌾'),
+      h: '<b>' + tt('На твоём счету %s. Уважаю.', nTr) + '</b> ' + t1('Ферму делает один человек. Если она тебе помогает, можешь покормить быка любой суммой. Не хочешь — без обид, пошли пахать.') };
+    return null;
+  }
+  function coachLetter() {
+    var busy = function () { return cur !== 'home' || !$('sheet-bg').hidden || ($('pw') && !$('pw').hidden) || document.querySelector('.cfx, .afx, .rlx, .hint-bg'); };
+    if (S.draft || busy()) return;
+    foodMood().then(function (fm) {
+      var m = {}; try { m = JSON.parse(localStorage.getItem('gp-cl') || '{}'); } catch (e) {}
+      var L = clPick(m, fm); if (!L || busy()) return;
+      m.d = today(); if (L.k === 'don') m.don = today(); if (L.k === 'te') m.te = L.v;
+      try { localStorage.setItem('gp-cl', JSON.stringify(m)); } catch (e) { return; }
+      $('cpop').hidden = true;
+      var bg = document.createElement('div'); bg.className = 'hint-bg cl-bg';
+      bg.innerHTML = '<div class="hint-card cl-card m' + L.mood + '" role="dialog" aria-modal="true"><div class="cl-img"><img src="tech/bull' + (L.mood + 1) + '.webp" alt=""></div><span class="label">' + t1('Сообщение от тренера') + '</span><p class="cl-t">' + L.h + '</p>' +
+        '<button type="button" class="btn' + (L.a === 'pro' || L.a === 'don' ? ' gold' : '') + '" data-go>' + L.b + '</button><button type="button" class="btn ghost" data-x>' + t1(L.a === 'pro' || L.a === 'don' ? 'Не сейчас' : 'Понял') + '</button></div>';
+      document.body.appendChild(bg); haptic(L.mood === 2 ? 'heavy' : 'ok'); requestAnimationFrame(function () { bg.classList.add('in'); });
+      function close() { bg.classList.remove('in'); setTimeout(function () { bg.remove(); }, 220); }
+      bg.addEventListener('click', function (e) { if (e.target === bg || e.target.closest('[data-x]')) close(); });
+      bg.querySelector('[data-go]').addEventListener('click', function () { haptic('ok'); close(); if (L.a === 'don') openLink(TRIB_DON); else if (L.a === 'pro') { if (ACC.pr && ACC.pr.d && ACC.pr.link) openLink(ACC.pr.link); else proSheet(); } else show(L.a); });
+    });
   }
 
   /* напоминания от тренера в Telegram: расписание уходит на сервер бота, бот пишет в 9:00 и 20:00 */
@@ -650,7 +687,7 @@
     cur = v;
     VIEWS.forEach(function (x) { $('v-' + x).hidden = x !== v; });
     document.body.classList.toggle('in-session', v === 'sess' || v === 'onb');
-    $('tabs').hidden = v === 'onb';
+    $('tabs').hidden = v === 'onb'; $('hi').hidden = v === 'home'; $('hd-act').hidden = v !== 'home';
     $('s-foot').hidden = v !== 'sess';
     var tab = v === 'sess' || v === 'hd' ? 'train' : v === 'sp' ? 'home' : v === 'mp' ? mpFrom : v === 'adm' ? 'prof' : v;
     document.querySelectorAll('#tabs button').forEach(function (b) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -1327,7 +1364,7 @@
         if (j && j.st) { ACC = { st: j.st, until: j.until || 0, te: j.te || 0, kind: j.kind || '', fn: j.fn || 0, sp: j.sp || null, adm: j.adm ? 1 : 0, pr: j.pr || null, t: Date.now() }; try { localStorage.setItem('gp-acc', JSON.stringify(ACC)); } catch (e) {} }
       })
       .catch(function () {})
-      .then(function () { accBusy = false; applyAccess(); var qr = ''; try { qr = localStorage.getItem('gp-crev') || ''; } catch (e) {} if (ACC && ACC.sp && !qr && !document.querySelector('.cfx')) certReveal(); else founderCongrats(); spinAuto(); renderPromo(); if (cb) cb(); });
+      .then(function () { accBusy = false; applyAccess(); var qr = ''; try { qr = localStorage.getItem('gp-crev') || ''; } catch (e) {} if (ACC && ACC.sp && !qr && !document.querySelector('.cfx')) certReveal(); else founderCongrats(); spinAuto(); renderPromo(); coachLetterSoon(); if (cb) cb(); });
   }
   function openLink(u) { if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank'); }
   function daysLeft(ms) { return Math.max(0, Math.ceil((ms - Date.now()) / 864e5)); }
@@ -1389,7 +1426,8 @@
       '<circle cx="160" cy="160" r="36" fill="url(#wh)" stroke="url(#wg)" stroke-width="3"/><text x="160" y="172" text-anchor="middle" font-size="32">🐂</text></svg>';
   }
   function spinAuto() {
-    var pr = ACC && ACC.pr; if (!pr || pr.d || document.querySelector('.cfx, .afx, .rlx')) return;
+    if (!S.prof || cur === 'onb') return; /* новичку — после анкеты, не поверх неё */
+    var pr = ACC && ACC.pr; if (!pr || pr.d || document.querySelector('.cfx, .afx, .rlx, .hint-bg')) return;
     var k = 'gp-spin-' + pr.id + '-' + today(); try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) { return; }
     setTimeout(spinOpen, 900);
   }
@@ -1531,7 +1569,6 @@
     else { var d = dayOf(pr.wk, pr.day); main = hcard('t-main', 'train', IC.dumb, 'Следующая тренировка', esc(t1(PROGS[progKey()].t) + ' · ' + t1(d.short) + ' · ' + t1(d.title)), '01', 'main'); }
     renderGate(); renderFsteps();
     $('hub').innerHTML = main +
-      '<button type="button" class="donb" id="t-don"><i>🌾</i><span><b>' + t1('Покормить быка') + '</b><small>' + t1('Нравится ферма? Поддержи проект') + '</small></span><em>›</em></button>' +
       hcard('t-prog', 'prog', IC.list, 'Программы', pr.np ? 'Выбери свою' : 'Сейчас: ' + esc(PROGS[progKey()].t), '02') +
       hcard('t-kbju', 'kbju', IC.calc, 'Моё КБЖУ', T.kcal + ' ккал · Б ' + T.p + ' · Ж ' + T.f + ' · У ' + T.c, '03') +
       hcard('t-food', 'food', IC.food, 'Питание', '<span id="t-food-s">Дневник еды и сканер штрих-кода</span>', '04') +
@@ -1541,7 +1578,6 @@
     hcReveal($('hub'));
     $('t-main').addEventListener('click', function () { haptic(); if (pr.np) progPicker(); else if (S.draft) show('sess'); else show('train'); });
     $('t-prog').addEventListener('click', function () { haptic(); progPicker(); });
-    $('t-don').addEventListener('click', function () { haptic(); openLink(TRIB_DON); });
     $('t-kbju').addEventListener('click', function () { haptic(); show('prof'); });
     $('t-food').addEventListener('click', function () { haptic(); show('food'); });
     $('t-lib').addEventListener('click', function () { haptic(); libSheet(); });
@@ -2975,6 +3011,7 @@
   }
 
   /* ---------------- boot ---------------- */
+  $('hd-don').querySelector('b').textContent = t1('Покормить быка'); $('hd-don').addEventListener('click', function () { haptic(); openLink(TRIB_DON); });
   $('hi').textContent = user && user.first_name ? tt('Привет, %s', user.first_name) : '';
   Store.keys().then(function (keys) {
     var wk = keys.filter(function (k) { return k.indexOf('w_') === 0; });
