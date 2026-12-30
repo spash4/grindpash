@@ -148,6 +148,15 @@ body.in-session nav.tabs { display: none; }
 .pt-p { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 4px 0 12px; }
 .pt-p b { font-size: 30px; font-weight: 800; color: #f0d48c; }
 .pt-p span { color: var(--muted); }
+.pv-w { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: 4px -2px 4px; position: relative; }
+.pv-w::-webkit-scrollbar { display: none; }
+.pv-w .chip { flex: 0 0 auto; }
+.pv-d { margin-top: 18px; }
+.pv-d h3 { margin: 0 0 8px; }
+.pv-d .alt { width: 100%; margin-bottom: 8px; }
+.pv-foot { position: sticky; bottom: 0; margin-top: 18px; padding: 14px 0 4px; background: linear-gradient(180deg, transparent, var(--panel) 18px); z-index: 2; }
+.pv-foot p { margin: 8px 0 0; }
+.pv-foot::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 60px; background: var(--panel); }
 .hd-act { display: flex; align-items: center; gap: 10px; }
 .hd-act[hidden] { display: none; }
 .hd-don { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px 0 10px; border-radius: 18px; border: 1px solid rgba(214,169,72,.4); background: rgba(214,169,72,.09); color: #f0d48c; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
@@ -951,7 +960,7 @@ b.ok, .gv.ok { color: #5fd08a; } b.lo, .gv.lo { color: #ff6b6b; } b.hi, .gv.hi {
   <div class="stack" id="sheet-body" style="gap:14px"></div>
 </div></div>
 
-<script src="i18n.js?v=e2af5136" data-v="3ab99cc7"></script>
-<script src="app.js?v=57a550856d"></script>
+<script src="i18n.js?v=e2af5136" data-v="96552fc2"></script>
+<script src="app.js?v=14b1cb8af6"></script>
 </body>
 </html>
