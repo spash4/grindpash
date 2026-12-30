@@ -864,12 +864,12 @@ async function tributeApi(request, env) {
   if (name === 'newsubscription' || name === 'renewedsubscription') {
     if (!recurring && !Number.isFinite(exp)) { until = LIFETIME; kind = 'lifetime'; }
     else if (!recurring && /one|once|life|forever/.test(period)) { until = LIFETIME; kind = 'lifetime'; }
-    else until = (Number.isFinite(exp) ? exp : Date.now() + recurring * 864e5) + 864e5; /* +сутки запаса на продление */
+    else until = (Number.isFinite(exp) ? exp : Date.now() + recurring * 864e5) + 7 * 864e5; /* +7 дней: столько Tribute повторяет неудачное списание. Отмена (ниже) возвращает точную дату */
   } else if (name === 'cancelledsubscription') {
     until = Number.isFinite(exp) ? exp : Date.now();
   }
   if (uid && until) {
-    if (name === 'cancelledsubscription') await env.DB.prepare('UPDATE subs SET until = MIN(until, ?2), upd = ?3 WHERE uid = ?1 AND kind <> \'lifetime\'').bind(uid, until, Date.now()).run();
+    if (name === 'cancelledsubscription') await env.DB.prepare('UPDATE subs SET until = MIN(until, ?2), kind = \'cancelled\', upd = ?3 WHERE uid = ?1 AND kind <> \'lifetime\'').bind(uid, until, Date.now()).run();
     else await env.DB.prepare('INSERT INTO subs (uid, until, kind, upd) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(uid) DO UPDATE SET until = MAX(subs.until, excluded.until), kind = CASE WHEN subs.kind = \'lifetime\' THEN subs.kind ELSE excluded.kind END, upd = excluded.upd')
       .bind(uid, until, kind, Date.now()).run();
   }

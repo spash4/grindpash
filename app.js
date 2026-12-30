@@ -301,8 +301,8 @@
     var mv = volOfLog(L), sets = L.ex.reduce(function (a, x) { return a + x.s.length; }, 0);
     openSheet('Тренировка сохранена', L.title,
       '<div class="stats"><div><b>' + Math.round(vol).toLocaleString(LOC) + '</b><span>кг тоннаж</span></div><div><b>' + sets + '</b><span>' + plural(sets, 'подход', 'подхода', 'подходов') + '</span></div><div><b>' + (L.pr || 0) + '</b><span>' + plural(L.pr || 0, 'рекорд', 'рекорда', 'рекордов') + '</span></div></div>' +
-      (coach || '') + '<h3>Что проработал</h3>' + bodyMaps(mv, 6) + musList(mv) + (diaOn() ? '<button class="btn ghost" type="button" id="rep-dia">🩸 ' + t1('Записать сахар после тренировки') + '</button>' : '') + '<button class="btn" type="button" id="rep-ok">Готово</button>',
-      function (b) { b.querySelector('#rep-ok').addEventListener('click', closeSheet); var rd = b.querySelector('#rep-dia'); if (rd) rd.addEventListener('click', function () { haptic(); loadGlu(today()).then(function () { gEntrySheet(today(), null, 'at'); }); }); });
+      (coach || '') + '<h3>Что проработал</h3>' + bodyMaps(mv, 6) + musList(mv) + (S.logs.length % 5 === 0 ? '<button type="button" class="donb" id="rep-don"><i>🌾</i><span><b>' + tt('Уже %s тренировок на ферме!', S.logs.length) + '</b><small>' + t1('Нравится? Покорми быка, поддержи проект') + '</small></span><em>›</em></button>' : '') + (diaOn() ? '<button class="btn ghost" type="button" id="rep-dia">🩸 ' + t1('Записать сахар после тренировки') + '</button>' : '') + '<button class="btn" type="button" id="rep-ok">Готово</button>',
+      function (b) { b.querySelector('#rep-ok').addEventListener('click', closeSheet); var dn = b.querySelector('#rep-don'); if (dn) dn.addEventListener('click', function () { haptic(); openLink(TRIB_DON); }); var rd = b.querySelector('#rep-dia'); if (rd) rd.addEventListener('click', function () { haptic(); loadGlu(today()).then(function () { gEntrySheet(today(), null, 'at'); }); }); });
   }
   function altsOf(n) {
     var e = EXDB.ex[n]; if (!e || !e.p) return [];
@@ -1477,7 +1477,7 @@
     var s = accState(), h;
     if (s === 'open' && isFounder()) s = 'founder';
     if (s === 'founder') h = '<img class="acc-coin" src="' + (ACC && ACC.sp ? 'home/queen.webp' : 'home/coin.webp') + '" alt=""><div class="stack" style="gap:2px"><b>' + (ACC && ACC.sp ? '👑 ' + esc(ACC.sp.t || '') : t1('Основатель фермы')) + (ACC && ACC.fn && !ACC.sp ? ' <span class="acc-num">' + (I18.lang === 'en' ? '#' : '№') + ACC.fn + '</span>' : '') + '</b><span class="muted small">' + (ACC && ACC.sp ? 'Вся ферма открыта для тебя навсегда.' : t1('Всё открыто навсегда и бесплатно — спасибо, что был с фермой с самого начала.')) + '</span></div>';
-    else if (s === 'pro') h = '<div class="acc-b gold">⭐</div><div class="stack" style="gap:2px"><b>' + t1('Ферма PRO') + '</b><span class="muted small">' + (ACC.until > 4e12 ? t1('Навсегда') : tt('Активна до %s', new Date(ACC.until).toLocaleDateString(LOC))) + '</span></div>';
+    else if (s === 'pro') h = '<div class="acc-b gold">⭐</div><div class="stack" style="gap:2px"><b>' + t1('Ферма PRO') + '</b><span class="muted small">' + (ACC.until > 4e12 ? t1('Навсегда') : ACC.kind === 'cancelled' ? tt('Активна до %s', new Date(ACC.until).toLocaleDateString(LOC)) : t1('Активна, продлевается автоматически')) + '</span></div>';
     else if (s === 'trial') h = '<div class="acc-b">⏳</div><div class="stack" style="gap:2px"><b>' + t1('Пробная неделя') + '</b><span class="muted small">' + tt('Осталось %s дн. — потом нужен PRO', daysLeft(ACC.te)) + '</span></div><button class="btn sm" type="button" id="acc-pro">PRO</button>';
     else if (s === 'open') h = '<div class="acc-b gold">🐂</div><div class="stack" style="gap:2px"><b>' + t1('Ты внутри до закрытия ворот') + '</b><span class="muted small">' + t1('Значит, станешь Основателем: всё навсегда бесплатно.') + '</span></div>';
     else h = '<div class="acc-b">🔒</div><div class="stack" style="gap:2px"><b>' + t1('Доступ закрыт') + '</b></div><button class="btn sm" type="button" id="acc-pro">PRO</button>';
@@ -1531,6 +1531,7 @@
     else { var d = dayOf(pr.wk, pr.day); main = hcard('t-main', 'train', IC.dumb, 'Следующая тренировка', esc(t1(PROGS[progKey()].t) + ' · ' + t1(d.short) + ' · ' + t1(d.title)), '01', 'main'); }
     renderGate(); renderFsteps();
     $('hub').innerHTML = main +
+      '<button type="button" class="donb" id="t-don"><i>🌾</i><span><b>' + t1('Покормить быка') + '</b><small>' + t1('Нравится ферма? Поддержи проект') + '</small></span><em>›</em></button>' +
       hcard('t-prog', 'prog', IC.list, 'Программы', pr.np ? 'Выбери свою' : 'Сейчас: ' + esc(PROGS[progKey()].t), '02') +
       hcard('t-kbju', 'kbju', IC.calc, 'Моё КБЖУ', T.kcal + ' ккал · Б ' + T.p + ' · Ж ' + T.f + ' · У ' + T.c, '03') +
       hcard('t-food', 'food', IC.food, 'Питание', '<span id="t-food-s">Дневник еды и сканер штрих-кода</span>', '04') +
@@ -1540,6 +1541,7 @@
     hcReveal($('hub'));
     $('t-main').addEventListener('click', function () { haptic(); if (pr.np) progPicker(); else if (S.draft) show('sess'); else show('train'); });
     $('t-prog').addEventListener('click', function () { haptic(); progPicker(); });
+    $('t-don').addEventListener('click', function () { haptic(); openLink(TRIB_DON); });
     $('t-kbju').addEventListener('click', function () { haptic(); show('prof'); });
     $('t-food').addEventListener('click', function () { haptic(); show('food'); });
     $('t-lib').addEventListener('click', function () { haptic(); libSheet(); });
