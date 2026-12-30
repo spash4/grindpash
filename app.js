@@ -513,7 +513,7 @@
     if (m.d && dayDiff(m.d, today()) < 3) return null;
     if (tm.lvl === 2 && !S.prof.np) return { k: 'gym', mood: 2, a: 'train', b: t1('К тренировке'), h: '<b>' + tt('%s без зала.', tm.d + ' ' + plural(tm.d, 'день', 'дня', 'дней')) + '</b> ' + t1(tm.never ? 'Начни с одной тренировки, первая самая важная. Программа уже готова.' : 'Не надо навёрстывать всё сразу. Сделай одну тренировку, веса я подскажу.') };
     if (fm.lvl === 2) return { k: 'food', mood: 2, a: 'food', b: t1('Записать еду'), h: fm.msg };
-    if ((st === 'founder' || st === 'pro') && n >= 5 && !(ACC && ACC.sp) && !(m.don && dayDiff(m.don, today()) < 21)) return { k: 'don', mood: 0, a: 'don', b: t1('Покормить быка 🌾'),
+    if ((st === 'founder' || st === 'pro') && n >= 5 && !(ACC && ACC.sp) && !(m.don && dayDiff(m.don, today()) < 7)) return { k: 'don', mood: 0, a: 'don', b: t1('Покормить быка 🌾'),
       h: '<b>' + tt('На твоём счету %s. Уважаю.', nTr) + '</b> ' + t1('Ферму делает один человек. Если она тебе помогает, можешь покормить быка любой суммой. Не хочешь — без обид, пошли пахать.') };
     return null;
   }
@@ -747,6 +747,8 @@
   };
   /* большие карточки главной: картинка home/<key>.webp (если есть в HOME_IMG), иначе фирменный фон с иконкой */
   var HOME_IMG = ['train', 'prog', 'kbju', 'food', 'lib', 'mp', 'sp'];
+  /* личное ведение: ник хозяина в Telegram без @. Пусто — карточка не показывается */
+  var COACH_TG = '';
   var ARR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   function hcard(id, key, ic, title, sub, n, cls) {
     var img = HOME_IMG.indexOf(key) >= 0;
@@ -1560,6 +1562,18 @@
     $('gate-c').textContent = p2(h) + ':' + p2(m) + ':' + p2(x);
     if (!gateT) gateT = setInterval(renderGate, 1000);
   }
+  /* личное ведение: что входит и кнопка в личку */
+  function ptSheet() {
+    var items = [['📋', 'Программа под тебя', 'Под твою цель, график и зал. Меняю по ходу дела.'], ['🍽️', 'Питание и спортпит', 'КБЖУ, пример меню и что из добавок реально нужно.'], ['🎥', 'Разбор техники по видео', 'Снимаешь подход, я говорю, что поправить.'], ['📈', 'Проверка каждую неделю', 'Смотрим веса, вес тела и самочувствие, двигаем план.']];
+    function msg(k) { return 'https://t.me/' + COACH_TG + '?text=' + encodeURIComponent(t1(k === 'pt' ? 'Привет! Я с фермы GrindPash, хочу на личное ведение.' : 'Привет! Я с фермы GrindPash, хочу консультацию.')); }
+    openSheet(t1('Ферма GrindPash'), t1('Личное ведение'), '<p class="muted">' + t1('Приложение ведёт всех по общим правилам. Здесь я веду лично тебя. Мест мало, поэтому беру не всех.') + '</p><div class="pt-l">' +
+      items.map(function (x) { return '<div><i>' + x[0] + '</i><span><b>' + t1(x[1]) + '</b><small>' + t1(x[2]) + '</small></span></div>'; }).join('') + '</div>' +
+      '<div class="pt-p"><b>$49.99</b><span>' + t1('в месяц') + '</span></div><button class="btn gold" type="button" id="pt-go">' + t1('Написать Сергею') + '</button>' +
+      '<button class="btn ghost" type="button" id="pt-c">' + t1('Разовая консультация · $25') + '</button><p class="muted small center">' + t1('Откроется личный чат. Сначала поговорим, потом решишь.') + '</p>', function (b) {
+        b.querySelector('#pt-go').onclick = function () { haptic('ok'); openLink(msg('pt')); };
+        b.querySelector('#pt-c').onclick = function () { haptic(); openLink(msg('c')); };
+      });
+  }
   function renderHome() {
     var pr = S.prof, T = targets(), nm = (user && user.first_name) || pr.name;
     $('h-title').textContent = nm ? tt('Привет, %s', nm) : t1('Главная');
@@ -1568,19 +1582,22 @@
     else if (S.draft) main = hcard('t-main', 'train', IC.dumb, 'Продолжить тренировку', esc(S.draft.title), '01', 'main');
     else { var d = dayOf(pr.wk, pr.day); main = hcard('t-main', 'train', IC.dumb, 'Следующая тренировка', esc(t1(PROGS[progKey()].t) + ' · ' + t1(d.short) + ' · ' + t1(d.title)), '01', 'main'); }
     renderGate(); renderFsteps();
+    var hn = function (k) { return '0' + (k + (COACH_TG ? 1 : 0)); };
     $('hub').innerHTML = main +
       hcard('t-prog', 'prog', IC.list, 'Программы', pr.np ? 'Выбери свою' : 'Сейчас: ' + esc(PROGS[progKey()].t), '02') +
-      hcard('t-kbju', 'kbju', IC.calc, 'Моё КБЖУ', T.kcal + ' ккал · Б ' + T.p + ' · Ж ' + T.f + ' · У ' + T.c, '03') +
-      hcard('t-food', 'food', IC.food, 'Питание', '<span id="t-food-s">Дневник еды и сканер штрих-кода</span>', '04') +
-      hcard('t-lib', 'lib', IC.book, 'Техника упражнений', 'Все упражнения с картинками', '05') +
-      hcard('t-mp', 'mp', MP_ICON, 'Рационы питания', '3 дня меню под твою цель — граммы под твоё КБЖУ', '06') +
-      hcard('t-sp', 'sp', SP_ICON, 'Гайд по спортпиту', 'Что брать и как принимать: 23 добавки', '07');
+      (COACH_TG ? hcard('t-pt', 'pt', IC.dumb, t1('Личное ведение'), t1('Программа, питание и контроль от Сергея'), '03') : '') +
+      hcard('t-kbju', 'kbju', IC.calc, 'Моё КБЖУ', T.kcal + ' ккал · Б ' + T.p + ' · Ж ' + T.f + ' · У ' + T.c, hn(3)) +
+      hcard('t-food', 'food', IC.food, 'Питание', '<span id="t-food-s">Дневник еды и сканер штрих-кода</span>', hn(4)) +
+      hcard('t-lib', 'lib', IC.book, 'Техника упражнений', 'Все упражнения с картинками', hn(5)) +
+      hcard('t-mp', 'mp', MP_ICON, 'Рационы питания', '3 дня меню под твою цель — граммы под твоё КБЖУ', hn(6)) +
+      hcard('t-sp', 'sp', SP_ICON, 'Гайд по спортпиту', 'Что брать и как принимать: 23 добавки', hn(7));
     hcReveal($('hub'));
     $('t-main').addEventListener('click', function () { haptic(); if (pr.np) progPicker(); else if (S.draft) show('sess'); else show('train'); });
     $('t-prog').addEventListener('click', function () { haptic(); progPicker(); });
     $('t-kbju').addEventListener('click', function () { haptic(); show('prof'); });
     $('t-food').addEventListener('click', function () { haptic(); show('food'); });
     $('t-lib').addEventListener('click', function () { haptic(); libSheet(); });
+    if ($('t-pt')) $('t-pt').addEventListener('click', function () { haptic(); ptSheet(); });
     $('t-sp').addEventListener('click', function () { haptic(); show('sp'); });
     $('t-mp').addEventListener('click', function () { haptic(); mpFrom = 'home'; show('mp'); });
     loadDay(today()).then(function (a) { var el = $('t-food-s'); if (el && a.length) el.textContent = 'Сегодня ' + Math.round(sumDay(a).k) + ' из ' + T.kcal + ' ккал'; });
