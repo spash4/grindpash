@@ -518,7 +518,7 @@
     return null;
   }
   function coachLetter() {
-    var busy = function () { return cur !== 'home' || !$('sheet-bg').hidden || ($('pw') && !$('pw').hidden) || document.querySelector('.cfx, .afx, .rlx, .hint-bg'); };
+    var busy = function () { return cur !== 'home' || !$('sheet-bg').hidden || ($('pw') && !$('pw').hidden) || document.querySelector('.cfx, .afx, .rlx, .hint-bg, .nyx'); };
     if (S.draft || busy()) return;
     foodMood().then(function (fm) {
       var m = {}; try { m = JSON.parse(localStorage.getItem('gp-cl') || '{}'); } catch (e) {}
@@ -1429,7 +1429,7 @@
   }
   function spinAuto() {
     if (!S.prof || cur === 'onb') return; /* новичку — после анкеты, не поверх неё */
-    var pr = ACC && ACC.pr; if (!pr || pr.d || document.querySelector('.cfx, .afx, .rlx, .hint-bg')) return;
+    var pr = ACC && ACC.pr; if (!pr || pr.d || document.querySelector('.cfx, .afx, .rlx, .hint-bg, .nyx')) return;
     var k = 'gp-spin-' + pr.id + '-' + today(); try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) { return; }
     setTimeout(spinOpen, 900);
   }
@@ -1489,6 +1489,78 @@
     var box = document.createElement('div'); box.className = 'rl-cf';
     for (var i = 0; i < 46; i++) { var c = document.createElement('i'); c.style.left = (Math.random() * 100) + '%'; c.style.animationDelay = (Math.random() * .5) + 's'; c.style.animationDuration = (1.8 + Math.random() * 1.4) + 's'; c.style.background = ['#f6dc8f', '#d6a948', '#fff3cf', '#9c7425'][i % 4]; c.style.transform = 'rotate(' + (Math.random() * 360) + 'deg)'; box.appendChild(c); }
     host.appendChild(box); setTimeout(function () { box.remove(); }, 3800);
+  }
+  /* Новый год: салют и поздравление при первом заходе 1 января (по местному времени), один раз.
+     Если приложение открыто в полночь — покажется сразу. Посмотреть заранее: t.me/GrindPashBot/ferma?startapp=ny2027 (до 2 января) */
+  var nyT = null, nyOn = false;
+  function nyDay() { var d = new Date(); return d.getFullYear() === 2027 && d.getMonth() === 0 && d.getDate() === 1; }
+  function nySeen() { try { return !!localStorage.getItem('gp-ny27'); } catch (e) { return false; } }
+  function nyMaybe() {
+    clearTimeout(nyT);
+    if (nyOn || nySeen()) return;
+    var left = new Date(2027, 0, 1) - Date.now();
+    if (left > 0) { if (left < 864e5) nyT = setTimeout(nyMaybe, left + 300); return; }
+    if (!nyDay()) return;
+    if (document.hidden) return; /* вернётся — сработает visibilitychange */
+    if (!S.prof || cur === 'onb' || cur === 'sess' || !$('sheet-bg').hidden || document.querySelector('.cfx, .afx, .rlx, .hint-bg')) { nyT = setTimeout(nyMaybe, 2000); return; }
+    try { localStorage.setItem('gp-ny27', '1'); } catch (e) {}
+    nyShow();
+  }
+  function nyPreview() { var p = ''; try { p = tg.initDataUnsafe.start_param || ''; } catch (e) {} return p === 'ny2027' && Date.now() < +new Date(2027, 0, 2) && !nyDay(); }
+  function nyShow() {
+    if (nyOn) return; nyOn = true;
+    var n = S.logs.length, nm = (user && user.first_name) || (S.prof && S.prof.name) || '', o = document.createElement('div'); o.className = 'nyx';
+    o.innerHTML = '<canvas aria-hidden="true"></canvas><div class="nyx-in" role="dialog" aria-modal="true"><div class="nyx-av"><img src="tech/bull1.webp" alt=""></div><span class="cfx-k">' + t1('Ферма GrindPash') + '</span>' +
+      '<div class="nyx-y">2027</div><h2>' + (nm ? esc(tt('С Новым годом, %s!', nm)) : t1('С Новым годом!')) + '</h2>' +
+      '<p>' + (n ? tt('На твоём счету %s. В новом году будет больше.', n + ' ' + plural(n, 'тренировка', 'тренировки', 'тренировок')) + ' ' : '') + t1('Здоровья тебе, силы и новых рекордов. Спасибо, что ты на ферме.') + '</p>' +
+      '<button class="btn gold" type="button">' + t1('Погнали в 2027 🐂') + '</button></div>';
+    document.body.appendChild(o); $('cpop').hidden = true;
+    var stop = fireworks(o.querySelector('canvas'));
+    requestAnimationFrame(function () { o.classList.add('on'); }); haptic('ok');
+    o.querySelector('.btn').addEventListener('click', function () { haptic('ok'); o.classList.remove('on'); setTimeout(function () { stop(); o.remove(); nyOn = false; spinAuto(); }, 450); });
+  }
+  function fireworks(cv) {
+    var g = cv.getContext('2d'), R = Math.min(window.devicePixelRatio || 1, 2), W, H, P = [], K = [], C = [], raf = 0, last = 0, next = 0, shot = 0, t0 = 0;
+    var COL = [['#ffe9a8', '#f0bf55'], ['#ff8a5c', '#ffd0a0'], ['#8fe3b0', '#e8ffe9'], ['#9cc7ff', '#eaf3ff'], ['#ff7f9f', '#ffe0e8']], CF = ['#f6dc8f', '#d6a948', '#fff3cf', '#e5533d', '#4fae7c', '#6fa8ff'];
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return function () {};
+    function size() { W = cv.clientWidth; H = cv.clientHeight; cv.width = W * R; cv.height = H * R; g.setTransform(R, 0, 0, R, 0, 0); }
+    size(); window.addEventListener('resize', size);
+    function rnd(a, b) { return a + Math.random() * (b - a); }
+    function rocket() { var ty = rnd(H * .08, H * .34); K.push({ x: rnd(W * .14, W * .86), y: H + 8, vx: rnd(-18, 18), vy: -Math.sqrt(2 * 420 * (H + 8 - ty)), ty: ty, c: COL[shot++ % COL.length] }); }
+    function boom(k) {
+      var n = 62, sp = Math.min(W, 520) * rnd(.55, .8), ring = Math.random() < .3;
+      for (var i = 0; i < n; i++) { var a = i / n * 6.283 + rnd(-.05, .05), v = ring ? sp : sp * Math.sqrt(Math.random()); P.push({ x: k.x, y: k.y, px: k.x, py: k.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0, m: rnd(1, 1.7), c: k.c[i % 4 ? 0 : 1], w: rnd(1.4, 2.6) }); }
+      P.push({ fl: 1, x: k.x, y: k.y, l: 0, m: .28, c: k.c[1] });
+      if (shot < 9) haptic('light');
+    }
+    function cf(n) { for (var i = 0; i < n; i++) C.push({ x: rnd(0, W), y: rnd(-H * .35, -10), vy: rnd(70, 150), s: rnd(0, 6.28), a: rnd(0, 6.28), va: rnd(-5, 5), w: rnd(5, 9), h: rnd(8, 14), c: CF[Math.random() * CF.length | 0] }); }
+    cf(70);
+    function step(t) {
+      raf = requestAnimationFrame(step); if (!last) { last = t0 = t; }
+      var d = Math.min((t - last) / 1000, .04), e = (t - t0) / 1000; last = t;
+      if (t > next && P.length < 420) { rocket(); if (e < 9 && Math.random() < .45) rocket(); next = t + (e < 9 ? rnd(380, 800) : rnd(1500, 2600)); }
+      if (e < 9 ? C.length < 90 : C.length < 22) cf(3);
+      g.clearRect(0, 0, W, H); g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
+      K = K.filter(function (k) {
+        k.vy += 420 * d; k.x += k.vx * d; k.y += k.vy * d;
+        g.globalAlpha = .9; g.strokeStyle = k.c[1]; g.lineWidth = 2; g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(k.x - k.vx * .05, k.y - k.vy * .05); g.stroke();
+        if (k.vy > -40) { boom(k); return false; } return true;
+      });
+      P = P.filter(function (p) {
+        p.l += d; var q = p.l / p.m; if (q >= 1) return false;
+        if (p.fl) { var r = 90 * (.4 + q), gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); gr.addColorStop(0, p.c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = .5 * (1 - q); g.fillStyle = gr; g.fillRect(p.x - r, p.y - r, r * 2, r * 2); return true; }
+        var f = Math.pow(.22, d); p.vx *= f; p.vy = p.vy * f + 60 * d; p.x += p.vx * d; p.y += p.vy * d;
+        g.globalAlpha = q < .6 ? 1 : (1 - q) / .4; g.strokeStyle = p.c; g.lineWidth = p.w; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * .075, p.y - p.vy * .075); g.stroke(); return true;
+      });
+      g.globalCompositeOperation = 'source-over';
+      C = C.filter(function (c) {
+        c.y += c.vy * d; c.a += c.va * d; c.s += 2 * d; if (c.y > H + 20) return false;
+        g.save(); g.globalAlpha = .9; g.translate(c.x + Math.sin(c.s) * 16, c.y); g.rotate(c.a); g.scale(1, Math.cos(c.a * 1.7)); g.fillStyle = c.c; g.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); g.restore(); return true;
+      });
+      g.globalAlpha = 1;
+    }
+    raf = requestAnimationFrame(step);
+    return function () { cancelAnimationFrame(raf); window.removeEventListener('resize', size); };
   }
   /* плашка акции на главной */
   function renderPromo() {
@@ -3061,8 +3133,9 @@
       if (!S.prof) { try { localStorage.setItem('gp-ver', APP_VER); } catch (e) {} onbStart(); }
       else { show(S.draft ? 'train' : 'home'); newsOnce(); coachPopOnce(); remSync(); statPing('open'); }
       if (S.prof) { if (!S.achSeen) { S.achSeen = achKeys(); Store.set('ac', S.achSeen); } else setTimeout(achCheck, 2500); setTimeout(achSummary, 3000); } else S.achSeen = [];
+      if (S.prof && nyPreview()) nyShow(); else nyMaybe();
       applyAccess(); accSync();
-      document.addEventListener('visibilitychange', function () { if (!document.hidden && accState() !== 'founder') accSync(); });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) nyMaybe(); if (!document.hidden && accState() !== 'founder') accSync(); });
     });
   });
 })();
