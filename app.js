@@ -1510,7 +1510,7 @@
   function nyShow() {
     if (nyOn) return; nyOn = true;
     var n = S.logs.length, nm = (user && user.first_name) || (S.prof && S.prof.name) || '', o = document.createElement('div'); o.className = 'nyx';
-    o.innerHTML = '<canvas aria-hidden="true"></canvas><div class="nyx-in" role="dialog" aria-modal="true"><div class="nyx-av"><img src="tech/bull1.webp" alt=""></div><span class="cfx-k">' + t1('Ферма GrindPash') + '</span>' +
+    o.innerHTML = '<canvas aria-hidden="true"></canvas><div class="nyx-in" role="dialog" aria-modal="true"><div class="nyx-av"><img src="home/bullny.webp" alt=""></div><span class="cfx-k">' + t1('Ферма GrindPash') + '</span>' +
       '<div class="nyx-y">2027</div><h2>' + (nm ? esc(tt('С Новым годом, %s!', nm)) : t1('С Новым годом!')) + '</h2>' +
       '<p>' + (n ? tt('На твоём счету %s. В новом году будет больше.', n + ' ' + plural(n, 'тренировка', 'тренировки', 'тренировок')) + ' ' : '') + t1('Здоровья тебе, силы и новых рекордов. Спасибо, что ты на ферме.') + '</p>' +
       '<button class="btn gold" type="button">' + t1('Погнали в 2027 🐂') + '</button></div>';
